@@ -181,10 +181,22 @@ private def logRows (lines : Array String) (query : String) (e : LogEntry)
     rows := rows.push (if selected then row.selected.foreground .cyan else row)
   return rows
 
-def logView (entries : Array LogEntry) (offset := 0) (query := "")
-    (matchIndex : Option Nat := none) : Widget Msg :=
+/-- Keep this value across scrolls and redraws. Construct a new one
+when the data or query changes. Filtering runs on first use. -/
+structure LogIndex where
+  private mk ::
+  query : String
+  private result : Thunk (Array LogEntry)
+
+def LogIndex.prepare (entries : Array LogEntry) (query := "") : LogIndex :=
+  ⟨query, Thunk.mk fun _ => if query.isEmpty then entries else entries.filter (·.matches query)⟩
+
+def LogIndex.matches (index : LogIndex) := index.result.get
+
+def LogIndex.view (index : LogIndex) (offset := 0) (matchIndex : Option Nat := none) : Widget Msg :=
   responsive fun size => Id.run do
-    let filtered := entries.filter (·.matches query)
+    let filtered := index.matches
+    let query := index.query
     if filtered.isEmpty then return text " No matching events"
     -- Count from the live end. Stop once the visible window is covered.
     let mut rows := #[]
@@ -205,6 +217,10 @@ def logView (entries : Array LogEntry) (offset := 0) (query := "")
         visible := visible ++ styled.extract (start-pos) (start+size.height-pos)
       pos := pos+lines.size
     return vbox visible.toList
+
+def logView (entries : Array LogEntry) (offset := 0) (query := "")
+    (matchIndex : Option Nat := none) : Widget Msg :=
+  (LogIndex.prepare entries query).view offset matchIndex
 
 /-- The header stays visible when the body scrolls. Cells may contain any
 single-line widget, including gauges and sparklines. -/

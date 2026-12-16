@@ -34,3 +34,6 @@ lean_lib Gallery
 @[default_target]
 lean_exe gallery where
   root := `GalleryMain
+
+lean_exe bench where
+  root := `Bench

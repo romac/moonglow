@@ -57,79 +57,93 @@ structure Table.State where
   offset : Nat := 0
   deriving BEq, Inhabited
 
-private def Table.order (cols : Array Column) (rows : Array (Array String)) (s : State) : Array Nat :=
-  let indices := Array.range rows.size
-  match s.sortBy with
-  | none => indices
-  | some col =>
-    match cols[col]? with
-    | none => indices
-    | some c =>
-      let key := fun i => (rows.getD i #[]).getD col ""
-      indices.qsort fun i j =>
-        let (a,b) := if s.descending then (key j,key i) else (key i,key j)
-        if c.less a b then true else if c.less b a then false else i < j
+private structure Table.Index where
+  order : Array Nat
+  position : Array Nat
+
+private def Table.sort (rows : Array (Array String)) (col : Nat) (c : Column)
+    (descending : Bool) : Index := Id.run do
+  let key := fun i => (rows.getD i #[]).getD col ""
+  let order := (Array.range rows.size).qsort fun i j =>
+    let (a,b) := if descending then (key j,key i) else (key i,key j)
+    if c.less a b then true else if c.less b a then false else i < j
+  let mut position := Array.replicate rows.size 0
+  for i in [:order.size] do
+    position := position.setIfInBounds order[i]! i
+  return ⟨order,position⟩
 
 private def Table.tracks (cols : Array Column) (s : State) (width : Nat) :=
   layout { width, height := 1 } .horizontal (cols.toList.zipIdx.map fun (c,i) =>
     ((s.widths[i]?.join).map Constraint.fixed).getD c.width)
 
-private def Table.selection (s : State) (indices : Array Nat) (h : Nat) : ListView.State :=
-  (ListView.State.mk ((indices.findIdx? (· == s.row)).getD 0) s.offset).fit indices.size h
+private def Table.selection (s : State) (index : Index) (h : Nat) : ListView.State :=
+  (ListView.State.mk (index.position.getD s.row 0) s.offset).fit index.order.size h
 
 /-- Selection uses the original row index so sorting never changes the
 selected record. Header clicks or Enter sort. Plus and minus resize the active column. -/
 def dataTable (cols : Array Column) (rows : Array (Array String)) (change : Table.State → Msg) :
-    Component Table.State Msg where
-  init := {}
-  preferred := ⟨40, rows.size+1⟩
-  update s size e := Id.run do
-    if cols.isEmpty then return .pass
-    let col := min s.column (cols.size-1)
-    let tracks := Table.tracks cols s size.width
-    let sort := fun i => change { s with
-      column := i, sortBy := some i,
-      descending := s.sortBy == some i && !s.descending }
-    let h := size.height-1
-    let order := Table.order cols rows s
-    let list := Table.selection s order h
-    match e with
-    | .key .left => return .emit (change { s with column := col-1 })
-    | .key .right => return .emit (change { s with column := min (col+1) (cols.size-1) })
-    | .key .enter => return .emit (sort col)
-    | .click x 0 =>
-      if let some i := tracks.findIdx? (fun r => x >= r.x && x < r.x+r.width) then return .emit (sort i)
-      return .consume
-    | .key (.char '+') | .key (.char '-') =>
-      let w := tracks[col]!.width
-      let n := if e == .key (.char '+') then min size.width (w+1) else max 1 (w-1)
-      let widths := (Array.range cols.size).map fun i => if i == col then some n else s.widths[i]?.join
-      return .emit (change { s with widths })
-    | _ =>
-      let e := match e with
-        | .click x y => Event.click x (y-1)
-        | other => other
-      match ListView.move list rows.size h e with
-      | .emit next => return .emit (change { s with row := order[next.selected]!, offset := next.offset })
-      | .pass => return .pass
-      | .consume => return .consume
-  view s size focused := Id.run do
-    let tracks := Table.tracks cols s size.width
-    let order := Table.order cols rows s
-    let list := Table.selection s order (size.height-1)
-    let row := fun (data : Option (Array String)) =>
-      hbox (cols.toList.zipIdx.map fun (c,i) =>
-        let arrow := if s.sortBy != some i then "" else if s.descending then "↓" else "↑"
-        let value := match data with
-          | none => c.title ++ arrow
-          | some cells => cells.getD i ""
-        let w := (text value c.align .ellipsis).fixed tracks[i]!.width
-        if data.isSome then w else
-          w.styled { fg := some .cyan, bold := some true, reverse := some (focused && i == s.column) })
-    let mut lines := #[row none]
-    for i in [list.offset:min order.size (list.offset+size.height-1)] do
-      let w := row (some rows[order[i]!]!)
-      lines := lines.push (if i == list.selected then w.selected.styled {reverse := some focused} else w)
-    return vbox lines.toList
+    Component Table.State Msg :=
+  -- Allocate thunks here so input and redraw share each sort.
+  let natural := Thunk.mk fun _ =>
+    let ids := Array.range rows.size
+    Table.Index.mk ids ids
+  let sorts := cols.mapIdx fun i c =>
+    (Thunk.mk fun _ => Table.sort rows i c false, Thunk.mk fun _ => Table.sort rows i c true)
+  let indices := fun (state : Table.State) =>
+    match state.sortBy.bind (sorts[·]?) with
+    | some (asc,desc) => if state.descending then desc.get else asc.get
+    | none => natural.get
+  { init := {}
+    preferred := ⟨40, rows.size+1⟩
+    update s size e := Id.run do
+      if cols.isEmpty then return .pass
+      let col := min s.column (cols.size-1)
+      let tracks := Table.tracks cols s size.width
+      let sort := fun i => change { s with
+        column := i, sortBy := some i,
+        descending := s.sortBy == some i && !s.descending }
+      let h := size.height-1
+      let index := indices s
+      let order := index.order
+      let list := Table.selection s index h
+      match e with
+      | .key .left => return .emit (change { s with column := col-1 })
+      | .key .right => return .emit (change { s with column := min (col+1) (cols.size-1) })
+      | .key .enter => return .emit (sort col)
+      | .click x 0 =>
+        if let some i := tracks.findIdx? (fun r => x >= r.x && x < r.x+r.width) then return .emit (sort i)
+        return .consume
+      | .key (.char '+') | .key (.char '-') =>
+        let w := tracks[col]!.width
+        let n := if e == .key (.char '+') then min size.width (w+1) else max 1 (w-1)
+        let widths := (Array.range cols.size).map fun i => if i == col then some n else s.widths[i]?.join
+        return .emit (change { s with widths })
+      | _ =>
+        let e := match e with
+          | .click x y => Event.click x (y-1)
+          | other => other
+        match ListView.move list rows.size h e with
+        | .emit next => return .emit (change { s with row := order[next.selected]!, offset := next.offset })
+        | .pass => return .pass
+        | .consume => return .consume
+    view s size focused := Id.run do
+      let tracks := Table.tracks cols s size.width
+      let index := indices s
+      let order := index.order
+      let list := Table.selection s index (size.height-1)
+      let row := fun (data : Option (Array String)) =>
+        hbox (cols.toList.zipIdx.map fun (c,i) =>
+          let arrow := if s.sortBy != some i then "" else if s.descending then "↓" else "↑"
+          let value := match data with
+            | none => c.title ++ arrow
+            | some cells => cells.getD i ""
+          let w := (text value c.align .ellipsis).fixed tracks[i]!.width
+          if data.isSome then w else
+            w.styled { fg := some .cyan, bold := some true, reverse := some (focused && i == s.column) })
+      let mut lines := #[row none]
+      for i in [list.offset:min order.size (list.offset+size.height-1)] do
+        let w := row (some rows[order[i]!]!)
+        lines := lines.push (if i == list.selected then w.selected.styled {reverse := some focused} else w)
+      return vbox lines.toList }
 
 end Tui

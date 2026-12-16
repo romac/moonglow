@@ -304,6 +304,8 @@ private def testData : IO Unit := do
   let t := dataTable #[{ title := "Name", align := .right }] #[#["B"],#["A"]] id
   let s : Size := ⟨6,3⟩
   let sorted : Table.State := { sortBy := some 0 }
+  let descending := { sorted with descending := true }
+  check "repeated sort direction" ((Test.lines ((t.widget `table descending).render s))[1]! == "     B")
   check "sort header" (t.update {} s (.click 0 0) == .emit sorted)
   check "sort keeps row identity" (t.update sorted s (.key .up) == .emit { sorted with row := 1 })
   check "table alignment" ((Test.lines ((t.widget `table sorted).render s))[1]! == "     A")
@@ -503,6 +505,9 @@ private def testDashboard : IO Unit := do
   let session := ({ Demo.app with init := (search, .none) } : App Demo.Model Demo.Msg).start ⟨80,24⟩
   let typed := (Demo.app.dispatch session.1 (.paste "WARN")).1.model
   let found := press typed .enter
+  check "dashboard search index" (found.logs.query == found.query.value &&
+    found.logs.matches.size == (found.entries.filter (·.matches found.query.value)).size)
+  check "clear search index" ((press found .escape).logs.matches.size == found.entries.size)
   check "search" (found.page == 4 && !found.editing && (found.entries.filter (·.matches found.query.value)).size > 0)
   let saves := press { m with height := 16 } (.char '4')
   let older := press saves .down

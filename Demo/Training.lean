@@ -41,9 +41,16 @@ def entry (s : Sample) : LogEntry :=
 
 def labels := #["Overview", "Metrics", "Devices", "Saves", "Logs", "Config", "Analysis"]
 
+private def isEvent (s : Sample) := s.step % 5 == 0 || s.norm > 1
+
+private def events (history : Array Sample) : Array LogEntry :=
+  (history.filter isEvent).map entry
+
 structure Model extends ChartNav, LogNav where
   width : Nat := 80
   history : Array Sample
+  entries : Array LogEntry := events history
+  logs : LogIndex := .prepare entries query.value
   height : Nat := 24
   paused : Bool := false
   page : Nat := 0
@@ -56,8 +63,9 @@ def initial : Model := { history := (Array.range 256).map fun i => sample (i+1) 
 
 def Model.step (m : Model) := m.history.back!.step
 
-def Model.entries (m : Model) : Array LogEntry :=
-  (m.history.filter fun s => s.step % 5 == 0 || s.norm > 1).map entry
+private def Model.navigate (m : Model) (nav : LogNav) : Model :=
+  let logs := if nav.query.value == m.logs.query then m.logs else .prepare m.entries nav.query.value
+  { m with toLogNav := nav, logs }
 
 private def Model.logSize (m : Model) : Size := ⟨m.width-2,m.height-6⟩
 
@@ -78,10 +86,14 @@ private def advance (m : Model) : Model := Id.run do
   let s := sample (m.step+1)
   let history := (m.history.extract (m.history.size+1-capacity)).push s
   let toChartNav := m.toChartNav.fit history[0]!.step s.step
-  let toLogNav := if s.step % 5 == 0 || s.norm > 1 then
+  let toLogNav := if isEvent s then
       m.toLogNav.append (entry s) m.logSize.width else m.toLogNav
   let saveOffset := if m.saveOffset > 0 && s.step % 50 == 0 then m.saveOffset+1 else m.saveOffset
-  return clampOffsets { m with history, toChartNav, toLogNav, saveOffset }
+  let changed := isEvent s || (m.history.size == capacity && isEvent m.history[0]!)
+  let next := { m with history, toChartNav, toLogNav, saveOffset }
+  if !changed then return next
+  let entries := events history
+  return clampOffsets { next with entries, logs := .prepare entries m.query.value }
 
 private def scroll (m : Model) (up : Bool) : Model :=
   match m.page with
@@ -94,15 +106,15 @@ private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
     return (clampOffsets { m with height := size.height, width := size.width }, .none)
   if m.editing then
     let toLogNav := (m.toLogNav.handle m.entries m.logSize event).getD m.toLogNav
-    return ({ m with toLogNav }, .none)
+    return (m.navigate toLogNav, .none)
   if event == .key (.char 'q') then return (m, .quit)
   if m.help then return ({ m with help := !(event matches .key _) }, .none)
   if event == .key (.char 'f') || event == .key .escape then
     let toLogNav := (m.toLogNav.handle m.entries m.logSize event).getD m.toLogNav
-    return ({ m with toLogNav, cursor := none, saveOffset := 0 }, .none)
+    return ({ m.navigate toLogNav with cursor := none, saveOffset := 0 }, .none)
   if m.page == 4 || event == .key (.char '/') then
     if let some toLogNav := m.toLogNav.handle m.entries m.logSize event then
-      return ({ m with page := 4, toLogNav }, .none)
+      return ({ m.navigate toLogNav with page := 4 }, .none)
   if let some toChartNav := m.toChartNav.handle m.history[0]!.step m.step capacity event then
     return ({ m with page := 1, toChartNav }, .none)
   let next := match event with
@@ -121,7 +133,7 @@ private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
 
 def update (m : Model) : Msg → Model × Cmd Msg
   | .tick => (advance m, .none)
-  | .search query => ({ m with toLogNav := m.toLogNav.search query }, .none)
+  | .search query => (m.navigate (m.toLogNav.search query), .none)
   | .input e => input m e
 
 end Demo

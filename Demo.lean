@@ -110,7 +110,7 @@ private def logs (m : Model) : View :=
       hbox [text " /", ((textInput Msg.search).widget `filter m.query).fill]
     else if m.query.value.isEmpty then text " / search   ↑↓ scroll   f follow"
     else text s!" Filter: {m.query.value}   n/N match   Esc clear"
-  vbox [((logView m.entries m.logOffset m.query.value m.matchIndex).panel s!"Events · {mode}").fill, search.fixed 1]
+  vbox [((m.logs.view m.logOffset m.matchIndex).panel s!"Events · {mode}").fill, search.fixed 1]
 
 private def config : View :=
   (table [(" Parameter", .fixed 20), ("Value", .fill 1)] (#[
