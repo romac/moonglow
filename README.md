@@ -64,6 +64,8 @@ def main : IO Unit := app.run
 
 A `Component State Msg` describes the initial state, preferred size, pure event handler, view, and optional local cursor position. Keep its state in the application model. Render it with ``control.widget `field model.field``. The handler can emit a message for the app to update the state, consume an event silently, or pass it to the app shortcut handler. Tab and Shift-Tab are reserved for focus traversal.
 
+Use `listView items onChange onActivate` with an array of row labels and a `ListView.State` in the model. Arrow keys, Home, End, Page Up, Page Down, the wheel and clicks change selection. Enter or Space activates the selected index. The component keeps the selected row visible when the terminal resizes.
+
 ## Live data and charts
 
 `App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.

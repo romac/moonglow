@@ -102,6 +102,27 @@ private def testComponents : IO Unit := do
   check "local mouse coordinates" (clicked.model == 12 && clicked.frame.focus == 0)
   check "cursor clipped" (((app.start ⟨1, 1⟩).1.frame.cursor).isNone)
 
+private def testListView : IO Unit := do
+  let items := #["A", "B", "C", "D", "E"]
+  let control := listView items id (fun i => ⟨i, 0⟩)
+  let app : App ListView.State ListView.State := {
+    init := (control.init, .none)
+    update := fun _ state => (state, .none)
+    view := control.widget `items }
+  let initial := (app.start ⟨4,2⟩).1
+  let page := (app.dispatch initial (.key .pageDown)).1
+  check "page follows selection" (page.model == ⟨2,1⟩ && Test.lines page.frame == #["  B ", "› C "])
+  let first := (app.dispatch page (.click 0 0)).1
+  check "click accounts for scroll" (first.model.selected == 1)
+  let last := (app.dispatch first (.key .end)).1
+  let small := (app.dispatch last (.resize ⟨4,1⟩)).1
+  check "resized list" (Test.lines small.frame == #["› E "])
+  check "wheel" ((app.dispatch small (.wheel true)).1.model.selected == 3)
+  check "activation" (control.update last.model ⟨4,2⟩ (.key .enter) == .emit ⟨4,0⟩)
+  check "blank click" (control.update {} ⟨4,8⟩ (.click 0 7) == .consume)
+  let empty := listView #[] id (fun i => ⟨i, 0⟩)
+  check "empty list" (empty.update {} ⟨4,2⟩ (.key .enter) == .consume)
+
 private def snapshot (w : Widget Unit) (width height : Nat) : Array String :=
   Test.lines (w.render ⟨width, height⟩)
 
@@ -199,6 +220,7 @@ def main (args : List String) : IO Unit := do
   testRendering
   testInput
   testComponents
+  testListView
   testControls
   testCharts
   testSubscriptions
