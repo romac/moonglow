@@ -169,6 +169,18 @@ def examples : Array Example := #[
       (checkbox "Enable" Msg.checked).widget `enable m.checked,
       (button "Run" (.note "Running")).disabled (!m.checked),
       (text "Chosen").selected]).themed colors),
+  showcase "Flow" (fun _ =>
+    vbox [
+      hbox [text "Tools", spacer 1, text "4"],
+      separator .horizontal,
+      (wrap (["Open","Save","Undo","Redo"].map fun s =>
+        button s (.note s)) 2).fill]),
+  showcase "Grid spans" (fun _ =>
+    (trackGrid [.fixed 7, .fill 1] [.fixed 1, .fill 1] [
+      { row := 0, col := 0, cols := 2, child := text "Two columns" },
+      { row := 1, col := 0, child := text "One" },
+      { row := 1, col := 1, child := text "Two" }] 1).panel
+      "Tracks" .cyan { border := .rounded, align := .center, footer := "1 + 2" }),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

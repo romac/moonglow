@@ -280,6 +280,16 @@ private def testClusters : IO Unit := do
   check "ellipsize" (snapshot (text "界abc" .right .ellipsis) 3 1 == #["界…"])
   check "wrap" (snapshot (text "A 👩🏽‍💻" .center .wrap) 3 2 == #[" A ","👩🏽‍💻 "])
 
+private def testTracks : IO Unit := do
+  check "spacer" (snapshot (hbox [text "x",spacer 1,text "y"]) 5 1 == #["x   y"])
+  check "flow" (snapshot (wrap [text "ab",text "c",text "de"]) 4 2 == #["ab c","de  "])
+  let g := trackGrid (Msg := Unit) [.fixed 2,.fill 1] [.fixed 1,.fill 1] [
+    { row := 0, col := 0, cols := 2, child := separator .horizontal },
+    { row := 1, col := 1, child := text "Y" }] 1
+  check "spans" (snapshot g 5 3 == #["─────","     ","   Y "])
+  let box := (text "x").panel (Msg := Unit) "T" .blue { border := .double, align := .right, footer := "F" }
+  check "panel edges" (snapshot box 9 3 == #["╔═══ T ═╗","║x      ║","╚═══ F ═╝"])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -406,6 +416,7 @@ def main (args : List String) : IO Unit := do
   testNavigation
   testTheme
   testClusters
+  testTracks
   testGallery
   testEditors
   testForms

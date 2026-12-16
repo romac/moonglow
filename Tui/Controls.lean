@@ -15,27 +15,92 @@ def richText (spans : List (String × Style)) : Widget Msg :=
 def badge (label : String) (color : Color) : Widget Msg :=
   (text s!" {label} ").styled { fg := some color, bold := some true, reverse := some true }
 
-def Widget.panel (child : Widget Msg) (title : String) (accent : Color := .cyan) : Widget Msg :=
-  let box := child.border
+structure Panel where
+  border : Border := .single
+  align : Align := .left
+  footer : String := ""
+
+def Widget.panel (child : Widget Msg) (title : String) (accent : Color := .cyan)
+    (options : Panel := {}) : Widget Msg :=
+  let box := child.borderWith options.border
+  let required := max (textWidth title) (textWidth options.footer) + 6
   { box with
-    preferred := { box.preferred with width := max box.preferred.width (textWidth title + 6) }
-    draw := fun r style f =>
-      let f := box.draw r style f
-      if r.width < 6 || r.height < 2 then f else
-      let label := { r with x := r.x + 2, width := r.width - 4 }
-      { f with buffer := f.buffer.write label s!" {title} " (style.merge { fg := some accent, bold := some true }) } }
+    preferred := { box.preferred with width := max box.preferred.width required }
+    draw := fun r style f => Id.run do
+      let out := box.draw r style f
+      if r.width < 6 || r.height < 2 then return out
+      let mut b := out.buffer
+      for (name,y) in [(title,r.y), (options.footer,r.y+r.height-1)] do
+        if name.isEmpty then continue
+        let label := " " ++ fitText name (r.width-6) true ++ " "
+        let dx := options.align.offset (r.width - 4 - textWidth label)
+        let area := { r with x := r.x+2+dx, y, width := r.width-4-dx }
+        b := b.write area label (style.merge { fg := some accent, bold := some true })
+      return { out with buffer := b } }
+
+def spacer (weight := 1) : Widget Msg := (text "").fill weight
+
+def separator (axis := Axis.horizontal) : Widget Msg :=
+  responsive fun size =>
+    match axis with
+    | .horizontal => text (String.ofList (List.replicate size.width '─'))
+    | .vertical => text (String.intercalate "\n" (List.replicate size.height "│"))
+
+def wrap (items : List (Widget Msg)) (gap := 1) : Widget Msg :=
+  responsive fun size => Id.run do
+    let mut rows := #[]
+    let mut row := #[]
+    let mut used := 0
+    for item in items do
+      let w := item.preferred.width
+      if !row.isEmpty && used + gap + w > size.width then
+        rows := rows.push (hbox row.toList)
+        row := #[]
+        used := 0
+      if !row.isEmpty then
+        row := row.push ((text "").fixed gap)
+        used := used+gap
+      row := row.push (item.fixed w)
+      used := used+w
+    if !row.isEmpty then rows := rows.push (hbox row.toList)
+    return vbox rows.toList
+
+structure GridCell (Msg : Type) where
+  row : Nat
+  col : Nat
+  child : Widget Msg
+  rows : Nat := 1
+  cols : Nat := 1
+
+/-- Explicit tracks use zero-based row and column indices. A spanning
+cell includes the intervening gutters. Out-of-range origins are skipped. -/
+def trackGrid (columns rows : List Constraint) (cells : List (GridCell Msg)) (gap := 0) : Widget Msg :=
+  { preferred := ⟨columns.length, rows.length⟩
+    draw := fun area style frame => Id.run do
+      let xs := layout area .horizontal (columns.intersperse (.fixed gap))
+      let ys := layout area .vertical (rows.intersperse (.fixed gap))
+      let mut out := frame
+      for cell in cells do
+        if cell.rows == 0 || cell.cols == 0 then continue
+        let some a := xs[2*cell.col]? | continue
+        let some b := ys[2*cell.row]? | continue
+        let c := xs[min (xs.size-1) (2*(cell.col+cell.cols-1))]!
+        let d := ys[min (ys.size-1) (2*(cell.row+cell.rows-1))]!
+        let r : Rect := { x := a.x, y := b.y, width := c.x+c.width-a.x, height := d.y+d.height-b.y }
+        out := cell.child.draw r style out
+      return out }
 
 /-- Equal tracks, wrapping to fewer columns if a minimum width is specified. -/
-def grid (columns : Nat) (items : List (Widget Msg)) (minWidth := 1) : Widget Msg :=
+def grid (columns : Nat) (items : List (Widget Msg)) (minWidth := 1) (gap := 0) : Widget Msg :=
   responsive fun size => Id.run do
-    let cols := max 1 (min columns (size.width / max 1 minWidth))
+    let cols := max 1 (min columns ((size.width+gap) / max 1 (minWidth+gap)))
     let mut rows := #[]
     let items := items.toArray
     for index in [:(items.size + cols - 1) / cols] do
       let i := index * cols
       let cells := (items.extract i (i+cols)).toList.map (·.fill)
-      rows := rows.push (hbox cells).fill
-    return vbox rows.toList
+      rows := rows.push (hbox (cells.intersperse ((text "").fixed gap))).fill
+    return vbox (rows.toList.intersperse ((text "").fixed gap))
 
 def gauge (value maximum : Nat) (color : Color := .green) : Widget Msg :=
   responsive fun size =>

@@ -15,6 +15,9 @@ structure Target (Msg : Type) where
   id : Option Lean.Name
   handle : Event → Reply Msg
 
+inductive Border where
+  | single | rounded | double | heavy
+
 structure Theme where
   normal : Style := {}
   focused : Style := {}
@@ -196,17 +199,24 @@ def padding (w : Widget Msg) (n : Nat) : Widget Msg :=
   { w with preferred := ⟨w.preferred.width + 2*n, w.preferred.height + 2*n⟩
            draw := fun area => w.draw (area.inset n) }
 
-def border (w : Widget Msg) : Widget Msg :=
+def borderWith (w : Widget Msg) (kind : Border) : Widget Msg :=
+  let (tl,tr,bl,br,h,v) := match kind with
+    | .single => ("┌","┐","└","┘",'─',"│")
+    | .rounded => ("╭","╮","╰","╯",'─',"│")
+    | .double => ("╔","╗","╚","╝",'═',"║")
+    | .heavy => ("┏","┓","┗","┛",'━',"┃")
   let padded := w.padding 1
   { padded with draw := fun r style frame => Id.run do
       if r.width < 2 || r.height < 2 then return frame
-      let edge := String.ofList (List.replicate (r.width - 2) '─')
-      let mut b := frame.buffer.write r ("┌" ++ edge ++ "┐") style
+      let edge := String.ofList (List.replicate (r.width - 2) h)
+      let mut b := frame.buffer.write r (tl ++ edge ++ tr) style
       for y in [r.y+1:r.y+r.height-1] do
-        b := b.write { r with y } "│" style
-        b := b.write { r with x := r.x+r.width-1, y } "│" style
-      b := b.write { r with y := r.y+r.height-1 } ("└" ++ edge ++ "┘") style
+        b := b.write { r with y } v style
+        b := b.write { r with x := r.x+r.width-1, y } v style
+      b := b.write { r with y := r.y+r.height-1 } (bl ++ edge ++ br) style
       return padded.draw r style { frame with buffer := b } }
+
+def border (w : Widget Msg) : Widget Msg := w.borderWith .single
 
 end Widget
 end Tui
