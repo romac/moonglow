@@ -248,6 +248,17 @@ def examples : Array Example := #[
     | none => button "Browse current directory" (.browse ".")
     | some files => filePicker `files files Msg.files Msg.browse
         (fun path => .note path.toString)),
+  showcase "Shapes" (fun _ =>
+    canvas fun c =>
+      let c := c.rect 1 1 12 10 .cyan
+      let c := c.circle 22 6 5 .green true
+      c.polygon #[(32,11),(39,1),(46,11)] .magenta true),
+  showcase "Bar chart" (fun _ =>
+    barChart [("Train", 90), ("Test", 12), ("Validation", 24)]),
+  showcase "Scatter plot" (fun _ =>
+    scatterPlot #[(0,1),(1,3),(2,4),(2,2),(3,5),(4,4),(5,7)]),
+  showcase "Box plot" (fun _ =>
+    boxPlot #[1, 3, 4, 5, 5, 6, 9]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

@@ -175,4 +175,46 @@ def heatmap (values : Array (Array Float)) : Widget Msg :=
       rows := rows.push (richText spans.toList)
     return vbox rows.toList
 
+/-- Horizontal bars for counts, with a shared scale and exact values. -/
+def barChart (items : List (String × Nat)) (color : Color := .cyan) : Widget Msg :=
+  let top := items.foldl (fun n p => max n p.2) 1
+  let width := items.foldl (fun n p => max n (textWidth p.1)) 0
+  vbox (items.map fun (label,n) =>
+    let bar := responsive fun s =>
+      (text (String.ofList (List.replicate (s.width*n/top) '█'))).foreground color
+    hbox [(text label .left .ellipsis).fixed (width+1), bar.fill,
+      (text s!" {n}" .right).fixed ((toString top).length+1)])
+
+def scatterPlot (points : Array (Float × Float)) (color : Color := .cyan) : Widget Msg :=
+  canvas fun c => Id.run do
+    let samples := points.filter fun (x,y) => x.isFinite && y.isFinite
+    let (left,right) := bounds (samples.map Prod.fst)
+    let (bottom,top) := bounds (samples.map Prod.snd)
+    let mut out := c
+    for (x,y) in samples do
+      out := out.point (scale x left right (c.width-1))
+        (c.height-1-scale y bottom top (c.height-1)) color
+    return out
+
+/-- Linearly interpolate quartiles at indices (n-1) * k/4. Whiskers
+span the complete finite sample, including outliers. -/
+def boxPlot (values : Array Float) (color : Color := .cyan) : Widget Msg :=
+  let data := (values.filter Float.isFinite).qsort (· < ·)
+  if data.isEmpty then text "—" else
+  let quartile := fun k =>
+    let p := (data.size-1)*k
+    let a := data[p/4]!
+    let b := data[p/4+1]?.getD a
+    a + (b-a) * Float.ofNat (p%4) / 4
+  let (lo,hi) := bounds data
+  let graph := canvas fun c =>
+    let x := fun k => scale (quartile k) lo hi (c.width-1)
+    let mid := c.height/2
+    let y := c.height/4
+    let h := c.height-2*y
+    let layer := c.line (x 0) mid (x 4) mid color
+    let layer := (layer.rect (x 0) y 1 h color).rect (x 4) y 1 h color
+    (layer.rect (x 1) y (x 3-x 1+1) h color).rect (x 2) y 1 h .yellow
+  vbox [graph.fill, text s!"{decimal (quartile 0)}  median {decimal (quartile 2)}  {decimal (quartile 4)}"]
+
 end Tui

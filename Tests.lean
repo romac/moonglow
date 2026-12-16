@@ -349,6 +349,19 @@ private def testCollections : IO Unit := do
   check "directory and file entries" (files.entries[0]?.map Prod.snd == some true &&
     files.entries.any fun (path,dir) => !dir && path.fileName == some "Collections.lean")
 
+private def testPlots : IO Unit := do
+  let c := Canvas.blank ⟨3, 3⟩
+  check "clip rectangle" ((c.rect 4 8 50 50 .green true).cells[8]?.map Prod.fst == some 255)
+  check "outline circle" ((c.circle 0 0 1 .red).cells[0]?.map Prod.fst == some 26)
+  let poly := c.polygon #[(0,0),(5,0),(5,11),(0,11)] .green true
+  check "polygon interior" (poly.cells[4]?.map Prod.fst == some 255)
+  check "empty polygon" ((c.polygon #[] .red true).cells == c.cells)
+  check "bar values" ((snapshot (barChart [("A", 2)]) 8 1)[0]! == "A ████ 2")
+  let dots := snapshot (scatterPlot #[(0,0),(1,1),(0,0.0/0.0)]) 2 1
+  check "scatter coordinates" (dots == #["⡀⠈"])
+  check "even median" ((snapshot (boxPlot #[9,1,5,2]) 32 3)[2]!.contains "median 3.50")
+  check "no samples" ((snapshot (boxPlot #[]) 1 1) == #["—"])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -481,6 +494,7 @@ def main (args : List String) : IO Unit := do
   testPlotOptions
   testFeedback
   testCollections
+  testPlots
   testGallery
   testEditors
   testForms
