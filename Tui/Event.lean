@@ -13,6 +13,8 @@ inductive Event where
   | key (k : Key)
   | resize (size : Size)
   | click (x y : Nat)
+  | drag (x y : Nat)
+  | release
   | wheel (up : Bool)
   | paste (s : String)
   | focus (active : Bool)

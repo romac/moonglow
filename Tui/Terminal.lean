@@ -18,11 +18,11 @@ private def output (s : String) : IO Unit := do
 def withScreen (action : IO α) : IO α := do
   if (← start) != 0 then throw (IO.userError "Tui needs an interactive terminal on stdin and stdout")
   try
-    output "\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1000h\x1b[?1004h\x1b[?2004h"
+    output "\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1002h\x1b[?1004h\x1b[?2004h"
     action
   finally
     try
-      output "\x1b[0m\x1b[?2004l\x1b[?1004l\x1b[?1000l\x1b[?1006l\x1b[?25h\x1b[?1049l"
+      output "\x1b[0m\x1b[?2004l\x1b[?1004l\x1b[?1002l\x1b[?1006l\x1b[?25h\x1b[?1049l"
     finally
       if (← stop) != 0 then throw (IO.userError "Failed to restore terminal mode")
 
@@ -120,11 +120,14 @@ private def escapeSequence : IO Poll := do
   | _ =>
     if s.endsWith "M" && (s.startsWith "<64;" || s.startsWith "<65;") then
       return .event (.wheel (s.startsWith "<64;"))
-    if s.startsWith "<0;" && s.endsWith "M" then
+    if s.startsWith "<0;" && s.endsWith "m" then return .event .release
+    let dragging := s.startsWith "<32;"
+    if (dragging || s.startsWith "<0;") && s.endsWith "M" then
       if let [_, col, row] := (s.dropEnd 1).toString.splitOn ";" then
         if let some x := col.toNat? then
           if let some y := row.toNat? then
-            if x > 0 && y > 0 then return .event (.click (x-1) (y-1))
+            if x > 0 && y > 0 then
+              return .event (if dragging then .drag (x-1) (y-1) else .click (x-1) (y-1))
     return .idle
 
 def poll (timeout : UInt32) : IO Poll := do

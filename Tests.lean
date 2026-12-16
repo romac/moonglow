@@ -149,6 +149,42 @@ private def testOverlay : IO Unit := do
 private def snapshot (w : Widget Unit) (width height : Nat) : Array String :=
   Test.lines (w.render ⟨width, height⟩)
 
+private def testPanes : IO Unit := do
+  let scroll : App Scroll Scroll := {
+    init := ({}, .none)
+    update := fun _ pos => (pos, .none)
+    view := fun pos => scrollView `scroll pos id (vbox [text "abc", text "界xy", text "end"]) }
+  let start := (scroll.start ⟨2,1⟩).1
+  let down := (scroll.dispatch start (.wheel false)).1
+  check "vertical crop" (Test.lines down.frame == #["界"])
+  let right := (scroll.dispatch down (.key .right)).1
+  check "crop through wide glyph" (Test.lines right.frame == #[" x"])
+  check "larger viewport clamps offsets" (Test.lines (scroll.dispatch right (.resize ⟨4,3⟩)).1.frame ==
+    #["abc ", "界xy", "end "])
+  let child := interactive (Msg := Nat) ⟨6,1⟩ (some `child)
+    (fun _ e => match e with | .click x _ => .emit x | _ => .pass)
+    (fun _ _ => text "abcdef")
+  let pane : App Nat Nat := {
+    init := (0, .none)
+    update := fun _ n => (n, .none)
+    view := fun _ => scrollView `outer ⟨2,1⟩ (fun _ => 0) (vbox [button "a" 0, child]) }
+  let visible := (pane.start ⟨3,1⟩).1
+  check "skip hidden target" (visible.frame.targets.size == 2)
+  check "translate click" ((pane.dispatch visible (.click 1 0)).1.model == 3)
+  check "scrollbar reaches end" (snapshot (scrollbar .horizontal 12 4 8) 6 1 == #["░░░░██"])
+  let split : App Nat Nat := {
+    init := (3, .none)
+    update := fun _ n => (n, .none)
+    view := fun n => splitPane `divider .horizontal n id (text "abc") (text "xyz") }
+  let left := (split.start ⟨9,1⟩).1
+  check "split" (Test.lines left.frame == #["abc│xyz  "])
+  check "keyboard resize" ((split.dispatch left (.key .right)).1.model == 4)
+  let pressed := (split.dispatch left (.click 3 0)).1
+  let dragged := (split.dispatch pressed (.drag 12 0)).1
+  check "drag clamps" (dragged.model == 7)
+  let released := (split.dispatch dragged .release).1
+  check "release ends drag" ((split.dispatch released (.drag 1 0)).1.model == 7)
+
 private def testControls : IO Unit := do
   let tiles : Widget Unit := grid 2 [text "a", text "b", text "c"] 4
   check "two columns" (snapshot tiles 8 2 == #["a   b   ", "c       "])
@@ -245,6 +281,7 @@ def main (args : List String) : IO Unit := do
   testComponents
   testListView
   testOverlay
+  testPanes
   testControls
   testCharts
   testSubscriptions

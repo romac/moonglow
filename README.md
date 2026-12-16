@@ -66,6 +66,10 @@ A `Component State Msg` describes the initial state, preferred size, pure event 
 
 Use `listView items onChange onActivate` with an array of row labels and a `ListView.State` in the model. Arrow keys, Home, End, Page Up, Page Down, the wheel and clicks change selection. Enter or Space activates the selected index. The component keeps the selected row visible when the terminal resizes.
 
+- `overlay base front` centers an opaque foreground. Use `modal base dialog dismiss` as the root view for a single dialog that traps focus and dismisses on Escape.
+- `scrollView name offset change child` scrolls a widget in both directions using arrows, paging keys and the wheel. The child’s preferred size determines the offscreen buffer. Use `viewport` for large lists of rows. A separate `scrollbar axis total visible offset` displays progress.
+- `splitPane name axis position change first second` places a draggable divider after the first pane. Tab to the divider and use the arrow keys to resize it from the keyboard.
+
 ## Live data and charts
 
 `App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.

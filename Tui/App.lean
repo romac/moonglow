@@ -21,6 +21,7 @@ structure App (Model Msg : Type) where
 structure Session (Model Msg : Type) where
   model : Model
   frame : Frame Msg
+  capture : Option Lean.Name := none
   opener : Option (Nat Ã— Option Lean.Name) := none
 
 namespace App
@@ -52,7 +53,9 @@ private def redraw (session : Session Model Msg) (size : Size) (index : Option N
   | some _, none =>
     let (i, name) := session.opener.getD (0, none)
     app.render session.model size i name
-  | _, _ => { next with opener := session.opener }
+  | _, _ =>
+    let capture := if index.isSome then none else session.capture.filter (fun id => focusedId next.frame == some id)
+    { next with opener := session.opener, capture }
 
 def start (size : Size) : Session Model Msg Ã— Cmd Msg :=
   (app.render app.init.1 size 0, app.init.2)
@@ -66,6 +69,9 @@ onEvent, as do resizes after the new geometry has been applied. -/
 def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg Ã— Cmd Msg := Id.run do
   let f := session.frame
   let n := f.targets.size
+  if event == .release then return ({ session with capture := none }, .none)
+  if event matches .drag .. then
+    if session.capture.isNone then return (session, .none)
   let mut current := session
   match event with
   | .resize size => current := app.redraw session size
@@ -74,6 +80,7 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg Ã
       let step := if event == .key .tab then 1 else n-1
       return (app.redraw session f.buffer.size (some ((f.focus + step) % n)), .none)
   | .click x y =>
+    current := { session with capture := none }
     let barrier := f.barriers.findRev? fun (r, _) => r.contains x y
     -- Later draws cover earlier widgets in an overlay.
     for index in [:n] do
@@ -84,6 +91,7 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg Ã
       let r := target.area
       if r.contains x y then
         current := app.redraw session f.buffer.size (some i)
+        current := { current with capture := target.id }
         match target.handle (.click (x-r.x) (y-r.y)) with
         | .emit msg => return app.send current msg
         | .consume => return (current, .none)
