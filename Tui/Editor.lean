@@ -44,11 +44,20 @@ private def State.lines (s : State) : Array Line := Id.run do
 private def indexAt (value : String) (column : Nat) : Nat := Id.run do
   let mut x := 0
   let mut i := 0
-  for c in value do
-    x := x + charWidth c
+  for (g,w) in glyphs value do
+    x := x+w
     if x > column then break
-    i := i + 1
+    i := i + g.length
   return i
+
+private def adjacent (s : String) (i : Nat) (forward : Bool) : Nat := Id.run do
+  let mut pos := 0
+  for (g,_) in glyphs s do
+    let next := pos + g.length
+    if forward && next > i then return next
+    if !forward && next >= i then return pos
+    pos := next
+  return pos
 
 private structure Window where
   lines : Array Line
@@ -78,15 +87,15 @@ def State.edit (s : State) (size : Size) (event : Event) (multiline := false) : 
       c == '\n' || (c.toNat >= 32 && (c.toNat < 127 || c.toNat >= 160))
     let clean := String.ofList chars
     .emit (s.replace (if multiline then clean else clean.replace "\n" " "))
-  | .key .left => .emit (s.move (s.caret-1))
-  | .key .right => .emit (s.move (s.caret+1))
-  | .key .shiftLeft => .emit (s.move (s.caret-1) true)
-  | .key .shiftRight => .emit (s.move (s.caret+1) true)
+  | .key .left => .emit (s.move (adjacent s.value s.caret false))
+  | .key .right => .emit (s.move (adjacent s.value s.caret true))
+  | .key .shiftLeft => .emit (s.move (adjacent s.value s.caret false) true)
+  | .key .shiftRight => .emit (s.move (adjacent s.value s.caret true) true)
   | .key .home => .emit (s.move line.start)
   | .key .end => .emit (s.move (line.start+line.value.length))
   | .key .backspace | .key .delete =>
     let selected := if s.anchor.isSome then s else
-      s.move (if event == .key .delete then s.caret+1 else s.caret-1) true
+      s.move (if event == .key .delete then adjacent s.value s.caret true else adjacent s.value s.caret false) true
     .emit (selected.replace "")
   | .key .enter => if multiline then .emit (s.replace "\n") else .pass
   | .key .up => if multiline then .emit (vertical (w.row-1)) else .pass
@@ -102,7 +111,7 @@ private def display (s : State) (size : Size) (focused : Bool) : Widget Msg :=
   vbox ((w.lines.extract w.top (w.top + size.height)).toList.map fun l =>
     let start := indexAt l.value w.left
     let x := textWidth (l.value.take start).toString
-    let skip := if x < w.left then start+1 else start
+    let skip := if x < w.left then adjacent l.value start true else start
     let segment := fun (i j : Nat) => ((l.value.drop i).take (j-i)).toString
     let lo := max skip (a-l.start)
     let hi := max skip (b-l.start)

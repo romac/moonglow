@@ -2,49 +2,8 @@ import Tui.ListView
 
 namespace Tui
 
-inductive Align where
-  | left | center | right
-
-/-- Preserve explicit newlines. Collapse spaces between words and split
-overlong words at cell boundaries. -/
-def wrapLines (s : String) (width : Nat) : Array String := Id.run do
-  if width == 0 then return #[]
-  let mut rows := #[]
-  for line in s.splitOn "\n" do
-    let mut current := ""
-    let mut used := 0
-    for word in line.splitOn " " do
-      if word.isEmpty then continue
-      if used > 0 then
-        if used + 1 + textWidth word > width then
-          rows := rows.push current
-          current := ""
-          used := 0
-        else
-          current := current.push ' '
-          used := used+1
-      for c in word do
-        let w := charWidth c
-        if w > width then continue
-        if used+w > width then
-          rows := rows.push current
-          current := ""
-          used := 0
-        current := current.push c
-        used := used+w
-    rows := rows.push current
-  return rows
-
 def paragraph (s : String) (align := Align.left) : Widget Msg :=
-  responsive fun size =>
-    let lines := wrapLines s size.width
-    vbox (lines.toList.map fun line =>
-      let free := size.width - textWidth line
-      let indent := match align with
-        | .left => 0
-        | .center => free/2
-        | .right => free
-      text (String.ofList (List.replicate indent ' ') ++ line))
+  responsive fun _ => text s align .wrap
 
 /-- Advance the frame number from a timer subscription. -/
 def spinner (tick : Nat) : Widget Msg :=

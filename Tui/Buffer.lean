@@ -53,7 +53,49 @@ def charWidth (c : Char) : Nat :=
       (0x20000 <= n && n <= 0x3fffd) then 2
   else 1
 
-def textWidth (s : String) : Nat := s.foldl (fun w c => w + charWidth c) 0
+/-- Common terminal clusters, including accents, paired regional indicators,
+emoji modifiers and joiner sequences. Controls always form their own group. -/
+def glyphs (s : String) : Array (String × Nat) := Id.run do
+  let mut result := #[]
+  let mut group := ""
+  let mut width := 0
+  let mut join := false
+  let mut regional := false
+  for c in s do
+    let n := c.toNat
+    let control := n < 32 || (127 <= n && n < 160)
+    let flag := 0x1f1e6 <= n && n <= 0x1f1ff
+    let extend := charWidth c == 0 || n == 0x200d || (0x1f3fb <= n && n <= 0x1f3ff) ||
+      (0x1ab0 <= n && n <= 0x1aff) || (0x20d0 <= n && n <= 0x20ff)
+    if control || !(extend || join || (regional && flag)) then
+      if !group.isEmpty then result := result.push (group,width)
+      group := ""
+      width := 0
+    if control then
+      result := result.push (String.singleton c, 0)
+    else
+      group := group.push c
+      if !extend then width := max width (charWidth c)
+      if (flag && regional) || (width > 0 && (n == 0xfe0f || n == 0x20e3)) then width := 2
+    join := n == 0x200d && width > 0
+    regional := flag && !regional
+  if !group.isEmpty then result := result.push (group,width)
+  return result
+
+def textWidth (s : String) : Nat :=
+  if s.length == s.utf8ByteSize then s.foldl (fun w c => w + charWidth c) 0
+  else (glyphs s).foldl (fun w g => w+g.2) 0
+
+def fitText (s : String) (width : Nat) (ellipsis := false) : String := Id.run do
+  if width == 0 then return ""
+  if textWidth s <= width then return s
+  let mut left := if ellipsis then width-1 else width
+  let mut out := ""
+  for (g,w) in glyphs s do
+    if w > left then break
+    out := out ++ g
+    left := left-w
+  return if ellipsis then out ++ "…" else out
 
 /-- Clear the other half when painting over part of a wide glyph. -/
 private def eraseHalf (cells : Array Cell) (i : Nat) : Array Cell := Id.run do
@@ -69,23 +111,16 @@ def Buffer.write (b : Buffer) (area : Rect) (s : String) (style : Style := {}) :
   if area.height == 0 || area.y >= b.size.height then return b
   let endX := min b.size.width (area.x + area.width)
   let mut x := area.x
-  let mut prev := none
   let mut cells := b.cells
-  for c in s do
-    let w := charWidth c
-    if w == 0 then
-      if let some i := prev then
-        if c.toNat >= 160 then
-          cells := cells.modify i fun cell => { cell with symbol := cell.symbol.push c }
-      continue
+  for (symbol,w) in glyphs s do
+    if w == 0 then continue
     if x + w > endX then break
     let i := area.y * b.size.width + x
     cells := eraseHalf cells i
     if w == 2 then
       cells := eraseHalf cells (i+1)
       cells := cells.setIfInBounds (i+1) ⟨"", style⟩
-    cells := cells.setIfInBounds i ⟨String.singleton c, style⟩
-    prev := some i
+    cells := cells.setIfInBounds i ⟨symbol, style⟩
     x := x + w
   return { b with cells }
 

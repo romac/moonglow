@@ -269,6 +269,17 @@ private def testTheme : IO Unit := do
   check "disabled blocks click" ((app.dispatch s (.click 0 0)).1.model == 0)
   check "enabled activates" ((app.dispatch s (.key .enter)).1.model == 2)
 
+private def testClusters : IO Unit := do
+  let field := textInput id
+  for g in ["é", "👩🏽‍💻", "🇨🇭", "❤️"] do
+    let s := TextInput.State.ofString g
+    check "cluster delete" (field.update s ⟨5,1⟩ (.key .backspace) == .emit {})
+    check "cluster arrow" (field.update s ⟨5,1⟩ (.key .left) == .emit { s with caret := 0 })
+  check "flag width" (textWidth "🇨🇭🇫🇷" == 4)
+  check "cluster clipping" (snapshot (text "x👩🏽‍💻") 2 1 == #["x "])
+  check "ellipsize" (snapshot (text "界abc" .right .ellipsis) 3 1 == #["界…"])
+  check "wrap" (snapshot (text "A 👩🏽‍💻" .center .wrap) 3 2 == #[" A ","👩🏽‍💻 "])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -394,6 +405,7 @@ def main (args : List String) : IO Unit := do
   testPanes
   testNavigation
   testTheme
+  testClusters
   testGallery
   testEditors
   testForms

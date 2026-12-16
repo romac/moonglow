@@ -103,7 +103,7 @@ def examples : Array Example := #[
     vbox [
       richText [("Hello ", { bold := some true }),
                 ("Lean", { fg := some .cyan })],
-      text "",
+      text "Zürich 🇨🇭  ·  Developer 👩🏽‍💻" .right .ellipsis,
       (paragraph "Words wrap to the available width. Resize the terminal to try it." .center).fill]),
   showcase "Progress" (fun m =>
     vbox [

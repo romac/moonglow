@@ -44,13 +44,58 @@ variable {Msg : Type}
 def Widget.render (w : Widget Msg) (size : Size) (focus := 0) : Frame Msg :=
   w.draw { toSize := size } {} { buffer := .blank size, focus }
 
-def text (s : String) : Widget Msg :=
+inductive Align where
+  | left | center | right
+
+/-- Preserve explicit newlines. Collapse spaces between words and split
+overlong words at cell boundaries. -/
+def wrapLines (s : String) (width : Nat) : Array String := Id.run do
+  if width == 0 then return #[]
+  let mut rows := #[]
+  for line in s.splitOn "\n" do
+    let mut current := ""
+    let mut used := 0
+    for word in line.splitOn " " do
+      if word.isEmpty then continue
+      if used > 0 then
+        if used + 1 + textWidth word > width then
+          rows := rows.push current
+          current := ""
+          used := 0
+        else
+          current := current.push ' '
+          used := used+1
+      for (g,w) in glyphs word do
+        if w > width then continue
+        if used+w > width then
+          rows := rows.push current
+          current := ""
+          used := 0
+        current := current ++ g
+        used := used+w
+    rows := rows.push current
+  return rows
+
+inductive Overflow where
+  | clip | ellipsis | wrap
+  deriving BEq
+
+def Align.offset (a : Align) (free : Nat) : Nat :=
+  match a with
+  | .left => 0
+  | .center => free/2
+  | .right => free
+
+def text (s : String) (align := Align.left) (overflow := Overflow.clip) : Widget Msg :=
   let lines := s.splitOn "\n"
   { preferred := ⟨lines.foldl (fun w line => max w (textWidth line)) 0, lines.length⟩
     draw := fun area style frame => Id.run do
       let mut b := frame.buffer
-      for line in lines, row in [:area.height] do
-        b := b.write { area with y := area.y + row } line style
+      let rows := if overflow == .wrap then (wrapLines s area.width).toList else lines
+      for line in rows, row in [:area.height] do
+        let line := if overflow == .ellipsis then fitText line area.width true else line
+        let dx := align.offset (area.width - textWidth line)
+        b := b.write { area with x := area.x+dx, y := area.y + row, width := area.width-dx } line style
       return { frame with buffer := b } }
 
 def Widget.styled (w : Widget Msg) (patch : Style) : Widget Msg :=
