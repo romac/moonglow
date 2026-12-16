@@ -6,3 +6,4 @@ import Tui.Panes
 import Tui.Navigation
 import Tui.Editor
 import Tui.Forms
+import Tui.Data

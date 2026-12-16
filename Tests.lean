@@ -290,6 +290,18 @@ private def testTracks : IO Unit := do
   let box := (text "x").panel (Msg := Unit) "T" .blue { border := .double, align := .right, footer := "F" }
   check "panel edges" (snapshot box 9 3 == #["╔═══ T ═╗","║x      ║","╚═══ F ═╝"])
 
+private def testData : IO Unit := do
+  let tabs := tabBar #["One","Two","Three"] id
+  check "tab wraps" (tabs.update 0 ⟨8,1⟩ (.key .left) == .emit 2)
+  check "tab overflow hit" (tabs.update 2 ⟨7,1⟩ (.click 2 0) == .emit 2)
+  let t := dataTable #[{ title := "Name", align := .right }] #[#["B"],#["A"]] id
+  let s : Size := ⟨6,3⟩
+  let sorted : Table.State := { sortBy := some 0 }
+  check "sort header" (t.update {} s (.click 0 0) == .emit sorted)
+  check "sort keeps row identity" (t.update sorted s (.key .up) == .emit { sorted with row := 1 })
+  check "table alignment" ((Test.lines ((t.widget `table sorted).render s))[1]! == "     A")
+  check "resize column" (t.update {} s (.key (.char '-')) == .emit { widths := #[some 5] })
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -417,6 +429,7 @@ def main (args : List String) : IO Unit := do
   testTheme
   testClusters
   testTracks
+  testData
   testGallery
   testEditors
   testForms

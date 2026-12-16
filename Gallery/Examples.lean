@@ -22,6 +22,8 @@ structure Model where
   editor : TextInput.State := {}
   notes : TextInput.State := {}
   dialog : Bool := false
+  table : Table.State := {}
+  tab : Nat := 0
   note : String := ""
 
 inductive Msg where
@@ -43,6 +45,8 @@ inductive Msg where
   | editor (s : TextInput.State)
   | notes (s : TextInput.State)
   | dialog (visible : Bool)
+  | table (s : Table.State)
+  | tab (index : Nat)
   | tick | quit
 
 abbrev View := Widget Msg
@@ -181,6 +185,17 @@ def examples : Array Example := #[
       { row := 1, col := 0, child := text "One" },
       { row := 1, col := 1, child := text "Two" }] 1).panel
       "Tracks" .cyan { border := .rounded, align := .center, footer := "1 + 2" }),
+  showcase "Data table" (fun m =>
+    let cols : Array Column := #[
+      { title := "Run", width := .fixed 12 },
+      { title := "Loss", align := .right }]
+    let rows := #[#["Cedar","2.81"],#["Oak","2.43"],#["Pine","3.12"]]
+    (dataTable cols rows Msg.table).widget `table m.table),
+  showcase "Tabs" (fun m =>
+    let pages := #["Overview","Metrics","Logs","Hardware","Configuration"]
+    vbox [
+      (tabBar pages Msg.tab).widget `tabs m.tab,
+      (text pages[m.tab]!).center.fill]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

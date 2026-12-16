@@ -22,6 +22,8 @@ def update (m : Model) : Msg → Model × Cmd Msg
   | .editor editor => ({ m with editor }, .none)
   | .notes notes => ({ m with notes }, .none)
   | .dialog dialog => ({ m with dialog }, .none)
+  | .table table => ({ m with table }, .none)
+  | .tab tab => ({ m with tab }, .none)
   | .tick => ({ m with tick := m.tick+1 }, .none)
   | .quit => (m, .quit)
 
@@ -34,6 +36,8 @@ private def hint (name : String) : String :=
   | "Scrolling" => "Arrow keys or wheel to scroll"
   | "Options" => "Space toggles   ↑↓ choose a mode"
   | "Choices" => "Enter opens or accepts   Space toggles"
+  | "Data table" => "Arrows select   Enter sort   +/- width"
+  | "Tabs" => "Click or use ← →"
   | "Form" => "Type a count   ←→ adjust   Enter submit"
   | "Editors" => "Tab to edit   Shift+←/→ select"
   | "Dialog" => "Enter open   Esc dismiss"
