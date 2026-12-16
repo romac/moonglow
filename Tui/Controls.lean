@@ -132,43 +132,79 @@ structure LogEntry where
   message : String
   deriving Inhabited
 
+private def LogEntry.content (e : LogEntry) := e.stamp ++ " " ++ e.level ++ " " ++ e.message
+
 def LogEntry.matches (e : LogEntry) (query : String) : Bool :=
-  query.isEmpty || (e.stamp ++ " " ++ e.level ++ " " ++ e.message).toLower.contains query.toLower
+  query.isEmpty || e.content.toLower.contains query.toLower
 
 def LogEntry.lines (e : LogEntry) (width : Nat) :=
-  wrapLines (e.stamp ++ " " ++ e.level ++ " " ++ e.message) width
+  wrapLines e.content width
 
-private def logLine (line query : String) (e : LogEntry) (selected : Bool) : Widget Msg := Id.run do
+-- Find ranges before wrapping, then style whole glyphs. A match can
+-- span a dropped space, a hard newline, or a split inside a long word.
+private def logRows (lines : Array String) (query : String) (e : LogEntry)
+    (selected : Bool) : Array (Widget Msg) := Id.run do
   let level := match e.level with
     | "WARN" => Color.yellow
     | "ERROR" => Color.red
     | _ => Color.cyan
-  let needle := if query.isEmpty then e.level else query
-  let mut parts := #[]
-  let mut rest := line
-  while !needle.isEmpty && rest.toLower.contains needle.toLower do
-    let before := (rest.toLower.splitOn needle.toLower).head!.length
-    parts := parts.push ((rest.take before).toString, ({} : Style))
-    rest := (rest.drop before).toString
-    let style : Style := if query.isEmpty then {fg := some level} else
-      {fg := some .yellow, reverse := some true}
-    parts := parts.push ((rest.take needle.length).toString, style)
-    rest := (rest.drop needle.length).toString
-  let row := richText (parts.push (rest, {})).toList
-  return if selected then row.selected.foreground .cyan else row
+  let highlight : Style := if query.isEmpty then { fg := some level }
+    else { fg := some .yellow, reverse := some true }
+  let source := e.content.toList.toArray
+  let mut mask := Array.replicate source.size false
+  if query.isEmpty then
+    let start := e.stamp.length+1
+    for j in [start:start+e.level.length] do mask := mask.setIfInBounds j true
+  else
+    let mut pos := 0
+    for chunk in (e.content.toLower.splitOn query.toLower).dropLast do
+      pos := pos + chunk.length
+      for j in [pos:pos+query.length] do mask := mask.setIfInBounds j true
+      pos := pos + query.length
+  let mut rows := #[]
+  let mut i := 0
+  for line in lines do
+    let mut parts := #[]
+    let mut span := ""
+    let mut style := ({} : Style)
+    for (g,_) in glyphs line do
+      while i < source.size && source[i]? != g.toList.head? do i := i+1
+      let marked := (mask.extract i (i+g.length)).contains true
+      let next := if marked then highlight else {}
+      if style != next && !span.isEmpty then
+        parts := parts.push (span, style)
+        span := ""
+      span := span ++ g
+      style := next
+      i := i+g.length
+    let row := richText (parts.push (span, style)).toList
+    rows := rows.push (if selected then row.selected.foreground .cyan else row)
+  return rows
 
 def logView (entries : Array LogEntry) (offset := 0) (query := "")
     (matchIndex : Option Nat := none) : Widget Msg :=
   responsive fun size => Id.run do
     let filtered := entries.filter (·.matches query)
     if filtered.isEmpty then return text " No matching events"
+    -- Count from the live end. Stop once the visible window is covered.
     let mut rows := #[]
-    for e in filtered, i in [:filtered.size] do
-      for line in e.lines size.width do
-        rows := rows.push (line,e,matchIndex == some (filtered.size-1-i))
-    let start := rows.size - size.height - offset
-    let visible := rows.extract start (start+size.height)
-    return vbox (visible.toList.map fun (line,e,active) => logLine line query e active)
+    let mut total := 0
+    for i in [:filtered.size] do
+      let e := filtered[filtered.size-1-i]!
+      let lines := e.lines size.width
+      rows := rows.push (e,lines,matchIndex == some i)
+      total := total + lines.size
+      if total >= offset+size.height then break
+    let start := total - size.height - offset
+    let mut visible := #[]
+    let mut pos := 0
+    for (e,lines,active) in rows.reverse do
+      if pos >= start+size.height then break
+      if pos+lines.size > start then
+        let styled := logRows lines query e active
+        visible := visible ++ styled.extract (start-pos) (start+size.height-pos)
+      pos := pos+lines.size
+    return vbox visible.toList
 
 /-- The header stays visible when the body scrolls. Cells may contain any
 single-line widget, including gauges and sparklines. -/

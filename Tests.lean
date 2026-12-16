@@ -311,6 +311,9 @@ private def testExplore : IO Unit := do
   let f := (logView (Msg := Unit) logs 1 "warn" older.matchIndex).render ⟨20,1⟩
   check "highlight matches" (f.buffer.cells[2]!.style.reverse == some true)
   check "wrapped log" (snapshot (logView #[logs[0]!]) 6 2 == #["1 WARN","first "])
+  let split := (logView (Msg := Unit) #[logs[0]!] 0 "warn first").render ⟨6,2⟩
+  check "highlight across wrapped lines" (split.buffer.cells[2]!.style.reverse == some true &&
+    split.buffer.cells[6]!.style.reverse == some true)
   check "resizing preserves follow" ((s.fit logs ⟨5,1⟩).logOffset == 0)
 
 private def testPlotOptions : IO Unit := do
@@ -404,6 +407,12 @@ private def testGallery : IO Unit := do
     check "gallery selection" ((Test.lines current.frame)[1]!.contains item.name)
     let small := (app.dispatch current (.resize ⟨40,20⟩)).1
     check "compact gallery" (small.frame.buffer.cells.size == 800)
+    if item.name == "Files" then
+      let tab := (app.dispatch current (.key .tab)).1
+      let loading := (app.dispatch tab (.key .enter)).1
+      let loaded := (app.send loading (.files ⟨".",#[],{}⟩)).1
+      check "file picker retains focus" (loading.model.loading &&
+        loaded.frame.targets[loaded.frame.focus]?.bind (·.id) == some `files)
     if item.name == "Dialog" then
       let tab := (app.dispatch current (.key .tab)).1
       let opened := (app.dispatch tab (.key .enter)).1

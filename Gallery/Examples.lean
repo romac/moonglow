@@ -32,6 +32,7 @@ structure Model where
   files : Option FilePicker := none
   loading : Bool := false
   kitty : Bool := false
+  query : TextInput.State := {}
   note : String := ""
 
 inductive Msg where
@@ -64,6 +65,7 @@ inductive Msg where
   | files (s : FilePicker)
   | failed (reason : String)
   | kitty (active : Bool)
+  | filter (query : TextInput.State)
   | tick | quit
 
 abbrev View := Widget Msg
@@ -136,11 +138,12 @@ def examples : Array Example := #[
     table [("Name", .fixed 10), ("Load", .fill 1)]
       #[[text "CPU", gauge 3 5],
         [text "GPU", gauge 4 5 .yellow]]),
-  showcase "Events" (fun _ =>
-    logView #[
-      ⟨"11:00", "INFO", "Started"⟩,
-      ⟨"11:01", "WARN", "Retrying"⟩,
-      ⟨"11:02", "INFO", "Done"⟩]),
+  showcase "Events" (fun m =>
+    let events := #[LogEntry.mk "11:00" "INFO" "Started",
+      ⟨"11:01", "WARN", "Retrying connection to the worker"⟩,
+      ⟨"11:02", "INFO", "Done"⟩]
+    vbox [(textInput Msg.filter).widget `filter m.query,
+      (logView events 0 m.query.value).fill]),
   showcase "Layout" (fun _ =>
     vbox [
       tabs ["Build", "Test", "Run"] 1,
@@ -245,9 +248,11 @@ def examples : Array Example := #[
     accordion [("Run", text "Step 249"),
       ("Metrics", text "Loss 0.48")] m.expanded Msg.expand),
   showcase "Files" (fun m =>
-    if m.loading then text "Loading…"
+    if m.loading then
+      interactive ⟨12,1⟩ (some `files)
+        (fun _ _ => .pass) (fun _ _ => text "Loading…")
     else match m.files with
-    | none => button "Browse current directory" (.browse ".")
+    | none => button "Browse current directory" (.browse ".") (some `files)
     | some files => filePicker `files files Msg.files Msg.browse
         (fun path => .note path.toString)),
   showcase "Shapes" (fun _ =>
