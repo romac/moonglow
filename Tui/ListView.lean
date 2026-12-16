@@ -32,6 +32,14 @@ def ListView.move (s : ListView.State) (count height : Nat) (event : Event) :
   if next == s then return .consume
   return .emit next
 
+def ListView.rows (items : Array String) (state : ListView.State) (size : Size)
+    (focused : Bool) : Widget Msg :=
+    let state := state.fit items.size size.height
+    let visible := items.extract state.offset (state.offset + size.height)
+    vbox (visible.toList.zipIdx.map fun (label, i) =>
+      let active := state.selected == state.offset+i
+      let row := text ((if active then "› " else "  ") ++ label.replace "\n" " ")
+      if active then row.styled { reverse := some focused, bold := some true } else row)
 /-- Single-line rows, one tab stop. Selection changes and activation are
 separate so an application can preview an item before opening it. -/
 def listView (items : Array String) (change : ListView.State → Msg)
@@ -47,12 +55,6 @@ def listView (items : Array String) (change : ListView.State → Msg)
       | .emit next => .emit (change next)
       | .pass => .pass
       | .consume => .consume
-  view state size focused :=
-    let state := state.fit items.size size.height
-    let visible := items.extract state.offset (state.offset + size.height)
-    vbox (visible.toList.zipIdx.map fun (label, i) =>
-      let active := state.selected == state.offset+i
-      let row := text ((if active then "› " else "  ") ++ label.replace "\n" " ")
-      if active then row.styled { reverse := some focused, bold := some true } else row)
+  view := ListView.rows items
 
 end Tui

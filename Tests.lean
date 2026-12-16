@@ -185,6 +185,22 @@ private def testPanes : IO Unit := do
   let released := (split.dispatch dragged .release).1
   check "release ends drag" ((split.dispatch released (.drag 1 0)).1.model == 7)
 
+private def testNavigation : IO Unit := do
+  check "wrap words and wide glyphs" (wrapLines "ab cd\n界界" 3 == #["ab","cd","界","界"])
+  check "right align" (snapshot (paragraph "ab" .right) 4 1 == #["  ab"])
+  check "spinner cycles" (snapshot (spinner 0) 1 1 == snapshot (spinner 10) 1 1)
+  let nodes := [TreeNode.node `root "parent" [.node `child "leaf" []]]
+  let t := tree nodes id (fun _ => {})
+  let size : Size := ⟨20,3⟩
+  let opened : TreeView.State := { expanded := [`root] }
+  check "open tree" (t.update {} size (.key .right) == .emit opened)
+  check "tree child visible" ((Test.lines ((t.widget `t opened).render size))[1]!.contains "leaf")
+  check "close tree" (t.update opened size (.key .left) == .emit {})
+  let p := commandPalette #[("Copy", Palette.State.mk "copy" {}), ("Paste", ⟨"paste",{}⟩)] id
+  check "subsequence filter" (p.update ⟨"pT",{}⟩ size (.key .enter) == .emit ⟨"paste",{}⟩)
+  check "empty result" (p.update ⟨"x",{}⟩ size (.key .enter) == .consume)
+  check "query reset selection" (p.update ⟨"",⟨1,0⟩⟩ size (.paste "p") == .emit ⟨"p",{}⟩)
+
 private def testControls : IO Unit := do
   let tiles : Widget Unit := grid 2 [text "a", text "b", text "c"] 4
   check "two columns" (snapshot tiles 8 2 == #["a   b   ", "c       "])
@@ -282,6 +298,7 @@ def main (args : List String) : IO Unit := do
   testListView
   testOverlay
   testPanes
+  testNavigation
   testControls
   testCharts
   testSubscriptions

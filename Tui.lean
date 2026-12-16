@@ -3,3 +3,4 @@ import Tui.Chart
 import Tui.ListView
 import Tui.Overlay
 import Tui.Panes
+import Tui.Navigation
