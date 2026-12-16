@@ -30,6 +30,9 @@ structure Plot where
   legend : Bool := true
   axes : Bool := true
   places : Nat := 2
+  ticks : Nat := 2
+  grid : Bool := false
+  bands : List (Float × Float × Color) := []
 
 private def bounds (values : Array Float) : Float × Float := Id.run do
   let mut lo := 1.0 / 0.0
@@ -70,6 +73,18 @@ def lineChart (lines : List Series) (cfg : Plot := {}) : Widget Msg :=
       let x := fun (i : Nat) => i * (c.width-1) / max 1 (count-1)
       let y := fun (v : Float) => c.height-1 - scale v lo hi (c.height-1)
       let mut out := c
+      -- Paint background bands sparsely so the curve remains legible.
+      for (a,b,color) in cfg.bands do
+        let lower := transform a
+        let upper := transform b
+        if lower <= hi && upper >= lo && lower <= upper then
+          for row in [y upper:y lower+1:2] do
+            for col in [0:c.width:2] do out := out.point col row color
+      if cfg.grid then
+        let n := max 1 (min (cfg.ticks-1) (c.height/4-1))
+        for i in [1:n] do
+          for col in [0:c.width:4] do out := out.point col (i*(c.height-1)/n) (.rgb 72 90 106)
+          for row in [0:c.height:4] do out := out.point (i*(c.width-1)/n) row (.rgb 72 90 106)
       if let some v := cfg.reference.map transform then
         if lo <= v && v <= hi then
           for col in [0:c.width:3] do out := out.point col (y v) .yellow
@@ -93,7 +108,14 @@ def lineChart (lines : List Series) (cfg : Plot := {}) : Widget Msg :=
     let mut rows := #[]
     if cfg.legend && size.height >= 3 then rows := rows.push (legend.fixed 1)
     if axes then
-      let ticks := vbox [text (label hi), (text cfg.yLabel).center.fill, text (label lo)]
+      let ticks := responsive fun space => Id.run do
+        let n := max 1 (min (cfg.ticks-1) (space.height-1))
+        let mut names := Array.replicate space.height ""
+        if space.height > 2 then names := names.setIfInBounds (space.height/2) cfg.yLabel
+        for i in [:n+1] do
+          let v := hi - (hi-lo)*Float.ofNat i/Float.ofNat n
+          names := names.setIfInBounds (i*(space.height*4-1)/n/4) (label v)
+        return vbox (names.toList.map text)
       rows := rows.push (hbox [ticks.fixed (digits+1), graph.fill]).fill
       let endX := cfg.first + (count-1)*cfg.stride
       let middle := match cfg.cursor with

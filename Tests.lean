@@ -302,6 +302,25 @@ private def testData : IO Unit := do
   check "table alignment" ((Test.lines ((t.widget `table sorted).render s))[1]! == "     A")
   check "resize column" (t.update {} s (.key (.char '-')) == .emit { widths := #[some 5] })
 
+private def testExplore : IO Unit := do
+  let logs := #[LogEntry.mk "1" "WARN" "first", ⟨"2","WARN","second"⟩]
+  let s : LogNav := { query := .ofString "warn" }
+  let n := (s.handle logs ⟨20,1⟩ (.key (.char 'n'))).getD {}
+  let older := (n.handle logs ⟨20,1⟩ (.key (.char 'n'))).getD {}
+  check "previous log match" (older.matchIndex == some 1 && older.logOffset == 1)
+  let f := (logView (Msg := Unit) logs 1 "warn" older.matchIndex).render ⟨20,1⟩
+  check "highlight matches" (f.buffer.cells[2]!.style.reverse == some true)
+  check "wrapped log" (snapshot (logView #[logs[0]!]) 6 2 == #["1 WARN","first "])
+  check "resizing preserves follow" ((s.fit logs ⟨5,1⟩).logOffset == 0)
+
+private def testPlotOptions : IO Unit := do
+  let chart := lineChart (Msg := Unit) [] {
+    range := some (0,10), places := 0, ticks := 3,
+    legend := false, grid := true, bands := [(2,4,.blue)] }
+  let frame := chart.render ⟨40,12⟩
+  check "middle tick" ((Test.lines frame).any (·.startsWith "5 "))
+  check "shaded range" (frame.buffer.cells.any (·.style.fg == some .blue))
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -430,6 +449,8 @@ def main (args : List String) : IO Unit := do
   testClusters
   testTracks
   testData
+  testExplore
+  testPlotOptions
   testGallery
   testEditors
   testForms

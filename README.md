@@ -39,7 +39,7 @@ This is a local simulation. It starts at step 256 of 5,000, generates a sample e
 | ← / → | Inspect a step with a crosshair. The time window pans with the cursor |
 | `+` / `-` | Zoom between 16 and 512 samples |
 | `c`, `l` | Toggle the comparison run on the loss plot or switch the vertical scale between linear and logarithmic |
-| `/`, Enter, Escape | Filter logs by step, severity or message, accept the filter, or clear it |
+| `/`, Enter, Escape | Filter logs by step, severity or message, accept the filter, or clear it. Use `n` and `N` to cycle matching entries |
 | `f` | Return to the latest samples, logs and checkpoints |
 
 Try pressing `2`, then `+` twice and ← to inspect a particular loss value. Use `f` to resume tracking the newest step. Press `/`, type `warn` and press Enter to see gradient clipping events. View `7` shows the step-time histogram and per-layer heatmap.

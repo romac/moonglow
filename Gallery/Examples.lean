@@ -141,7 +141,8 @@ def examples : Array Example := #[
     lineChart [
       ⟨"sin", xs.map Float.sin, .cyan⟩,
       ⟨"cos", xs.map Float.cos, .yellow⟩]
-      { xLabel := "sample", reference := some 0 }),
+      { xLabel := "sample", reference := some 0, ticks := 5, grid := true,
+        bands := [(-0.8, -0.3, .blue)] }),
   showcase "Distributions" (fun _ =>
     let xs := #[1.0, 2, 2, 3, 3, 3, 4, 5]
     vbox [sparkline xs, (histogram xs 5).fill]),

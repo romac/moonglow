@@ -135,16 +135,40 @@ structure LogEntry where
 def LogEntry.matches (e : LogEntry) (query : String) : Bool :=
   query.isEmpty || (e.stamp ++ " " ++ e.level ++ " " ++ e.message).toLower.contains query.toLower
 
-def logView (entries : Array LogEntry) (offset := 0) (query := "") : Widget Msg :=
-  let filtered := entries.filter (·.matches query)
-  if filtered.isEmpty then text " No matching events" else
-  viewport (filtered.map fun e =>
-    let color := match e.level with
-      | "WARN" => Color.yellow
-      | "ERROR" => Color.red
-      | _ => Color.cyan
-    richText [(" " ++ e.stamp ++ "  ", {}), (e.level, {fg := some color}), ("  " ++ e.message, {})])
-    offset true
+def LogEntry.lines (e : LogEntry) (width : Nat) :=
+  wrapLines (e.stamp ++ " " ++ e.level ++ " " ++ e.message) width
+
+private def logLine (line query : String) (e : LogEntry) (selected : Bool) : Widget Msg := Id.run do
+  let level := match e.level with
+    | "WARN" => Color.yellow
+    | "ERROR" => Color.red
+    | _ => Color.cyan
+  let needle := if query.isEmpty then e.level else query
+  let mut parts := #[]
+  let mut rest := line
+  while !needle.isEmpty && rest.toLower.contains needle.toLower do
+    let before := (rest.toLower.splitOn needle.toLower).head!.length
+    parts := parts.push ((rest.take before).toString, ({} : Style))
+    rest := (rest.drop before).toString
+    let style : Style := if query.isEmpty then {fg := some level} else
+      {fg := some .yellow, reverse := some true}
+    parts := parts.push ((rest.take needle.length).toString, style)
+    rest := (rest.drop needle.length).toString
+  let row := richText (parts.push (rest, {})).toList
+  return if selected then row.selected.foreground .cyan else row
+
+def logView (entries : Array LogEntry) (offset := 0) (query := "")
+    (matchIndex : Option Nat := none) : Widget Msg :=
+  responsive fun size => Id.run do
+    let filtered := entries.filter (·.matches query)
+    if filtered.isEmpty then return text " No matching events"
+    let mut rows := #[]
+    for e in filtered, i in [:filtered.size] do
+      for line in e.lines size.width do
+        rows := rows.push (line,e,matchIndex == some (filtered.size-1-i))
+    let start := rows.size - size.height - offset
+    let visible := rows.extract start (start+size.height)
+    return vbox (visible.toList.map fun (line,e,active) => logLine line query e active)
 
 /-- The header stays visible when the body scrolls. Cells may contain any
 single-line widget, including gauges and sparklines. -/

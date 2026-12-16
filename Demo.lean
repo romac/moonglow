@@ -91,6 +91,7 @@ private def metrics (m : Model) : View :=
   let chart : View := lineChart lines {
     first := samples[0]!.step, xLabel := "step", cursor,
     logarithmic := m.logarithmic, places := if m.metric < 3 then 3 else 0,
+    ticks := 5, grid := true,
     reference := if m.metric == 2 then some 1 else none }
   vbox [(chart.panel s!"{names[m.metric]!}  ·  {scale}  ·  {samples.size} steps").fill,
     text " ↑↓ metric   ←→ inspect   +/- zoom   c compare   l scale   f live"]
@@ -108,8 +109,8 @@ private def logs (m : Model) : View :=
   let search := if m.editing then
       hbox [text " /", ((textInput Msg.search).widget `filter m.query).fill]
     else if m.query.value.isEmpty then text " / search   ↑↓ scroll   f follow"
-    else text s!" Filter: {m.query.value}   Esc clear"
-  vbox [((logView m.entries m.logOffset m.query.value).panel s!"Events · {mode}").fill, search.fixed 1]
+    else text s!" Filter: {m.query.value}   n/N match   Esc clear"
+  vbox [((logView m.entries m.logOffset m.query.value m.matchIndex).panel s!"Events · {mode}").fill, search.fixed 1]
 
 private def config : View :=
   (table [(" Parameter", .fixed 20), ("Value", .fill 1)] (#[

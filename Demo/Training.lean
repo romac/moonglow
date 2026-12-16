@@ -41,19 +41,14 @@ def entry (s : Sample) : LogEntry :=
 
 def labels := #["Overview", "Metrics", "Devices", "Saves", "Logs", "Config", "Analysis"]
 
-structure Model where
+structure Model extends ChartNav, LogNav where
+  width : Nat := 80
   history : Array Sample
   height : Nat := 24
   paused : Bool := false
   page : Nat := 0
   metric : Nat := 0
   compareRuns : Bool := true
-  logarithmic : Bool := false
-  window : Nat := 256
-  cursor : Option Nat := none
-  query : TextInput.State := {}
-  editing : Bool := false
-  logOffset : Nat := 0
   saveOffset : Nat := 0
   help : Bool := false
 
@@ -64,20 +59,14 @@ def Model.step (m : Model) := m.history.back!.step
 def Model.entries (m : Model) : Array LogEntry :=
   (m.history.filter fun s => s.step % 5 == 0 || s.norm > 1).map entry
 
--- Both scrolling pages reserve three rows for navigation, two for
--- the panel border, and one for either column labels or the filter.
-private def clampOffsets (m : Model) : Model :=
-  let visible := m.height - 6
-  let saves := min m.saveOffset (m.step/50 - visible)
-  let logs := if m.logOffset == 0 then 0 else
-    min m.logOffset ((m.entries.filter (·.matches m.query.value)).size - visible)
-  { m with logOffset := logs, saveOffset := saves }
+private def Model.logSize (m : Model) : Size := ⟨m.width-2,m.height-6⟩
 
-/-- Keep the inspected step centered when possible, including during live updates. -/
+private def clampOffsets (m : Model) : Model :=
+  let saves := min m.saveOffset (m.step/50 - m.logSize.height)
+  { m with toLogNav := m.toLogNav.fit m.entries m.logSize, saveOffset := saves }
+
 def Model.visible (m : Model) : Array Sample :=
-  let i := m.cursor.getD m.step - m.history[0]!.step
-  let start := min (i - m.window/2) (m.history.size - m.window)
-  m.history.extract start (start + m.window)
+  m.toChartNav.slice m.history[0]!.step m.history
 
 inductive Msg where
   | tick
@@ -88,44 +77,42 @@ private def advance (m : Model) : Model := Id.run do
   if m.paused || m.step >= total then return m
   let s := sample (m.step+1)
   let history := (m.history.extract (m.history.size+1-capacity)).push s
-  let cursor := m.cursor.map (max history[0]!.step)
-  let added := (s.step % 5 == 0 || s.norm > 1) && (entry s).matches m.query.value
-  let logOffset := if m.logOffset > 0 && added then m.logOffset+1 else m.logOffset
+  let toChartNav := m.toChartNav.fit history[0]!.step s.step
+  let toLogNav := if s.step % 5 == 0 || s.norm > 1 then
+      m.toLogNav.append (entry s) m.logSize.width else m.toLogNav
   let saveOffset := if m.saveOffset > 0 && s.step % 50 == 0 then m.saveOffset+1 else m.saveOffset
-  return clampOffsets { m with history, cursor, logOffset, saveOffset }
+  return clampOffsets { m with history, toChartNav, toLogNav, saveOffset }
 
 private def scroll (m : Model) (up : Bool) : Model :=
   match m.page with
   | 1 => { m with metric := (m.metric + (if up then 4 else 1)) % 5 }
   | 3 => clampOffsets { m with saveOffset := if up then m.saveOffset-1 else m.saveOffset+1 }
-  | 4 => clampOffsets { m with logOffset := if up then m.logOffset+1 else m.logOffset-1 }
   | _ => m
 
 private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
-  if let .resize size := event then return (clampOffsets { m with height := size.height }, .none)
+  if let .resize size := event then
+    return (clampOffsets { m with height := size.height, width := size.width }, .none)
   if m.editing then
-    match event with
-    | .key .escape => return ({ m with query := {}, editing := false }, .none)
-    | .key .enter => return ({ m with editing := false }, .none)
-    | _ => return (m, .none)
+    let toLogNav := (m.toLogNav.handle m.entries m.logSize event).getD m.toLogNav
+    return ({ m with toLogNav }, .none)
   if event == .key (.char 'q') then return (m, .quit)
   if m.help then return ({ m with help := !(event matches .key _) }, .none)
+  if event == .key (.char 'f') || event == .key .escape then
+    let toLogNav := (m.toLogNav.handle m.entries m.logSize event).getD m.toLogNav
+    return ({ m with toLogNav, cursor := none, saveOffset := 0 }, .none)
+  if m.page == 4 || event == .key (.char '/') then
+    if let some toLogNav := m.toLogNav.handle m.entries m.logSize event then
+      return ({ m with page := 4, toLogNav }, .none)
+  if let some toChartNav := m.toChartNav.handle m.history[0]!.step m.step capacity event then
+    return ({ m with page := 1, toChartNav }, .none)
   let next := match event with
     | .key (.char '?') => { m with help := true }
     | .key (.char 'p') => { m with paused := !m.paused }
     | .key .tab => { m with page := (m.page+1)%labels.size }
     | .key .backTab => { m with page := (m.page+labels.size-1)%labels.size }
-    | .key (.char '/') => { m with page := 4, editing := true, query := {}, logOffset := 0 }
-    | .key (.char 'f') | .key .escape =>
-      { m with cursor := none, logOffset := 0, saveOffset := 0, query := if event == .key .escape then {} else m.query }
     | .key .up | .wheel true => scroll m true
     | .key .down | .wheel false => scroll m false
-    | .key .left => { m with page := 1, cursor := some (max m.history[0]!.step (m.cursor.getD m.step - 1)) }
-    | .key .right => { m with page := 1, cursor := some (min m.step (m.cursor.getD m.step + 1)) }
-    | .key (.char '+') | .key (.char '=') => { m with page := 1, window := max 16 (m.window/2) }
-    | .key (.char '-') => { m with page := 1, window := min capacity (2*m.window) }
     | .key (.char 'c') => { m with page := 1, compareRuns := !m.compareRuns, metric := 0 }
-    | .key (.char 'l') => { m with page := 1, logarithmic := !m.logarithmic }
     | .key (.char c) =>
       let n := c.toNat - '0'.toNat
       if n > 0 && n <= labels.size then { m with page := n-1 } else m
@@ -134,7 +121,7 @@ private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
 
 def update (m : Model) : Msg → Model × Cmd Msg
   | .tick => (advance m, .none)
-  | .search query => ({ m with query, logOffset := 0 }, .none)
+  | .search query => ({ m with toLogNav := m.toLogNav.search query }, .none)
   | .input e => input m e
 
 end Demo
