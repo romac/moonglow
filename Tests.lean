@@ -255,6 +255,20 @@ private def testForms : IO Unit := do
   let submitted := step (step adjusted .tab) .enter
   check "submit current form" (submitted.model.note == "Queued 3 runs at 51%")
 
+private def testTheme : IO Unit := do
+  let colors : Theme := { focused := {fg := some .red}, selected := {fg := some .cyan} }
+  let app : App Nat Nat := {
+    init := (0,.none)
+    update := fun _ n => (n,.none)
+    view := fun _ => (vbox [(button "X" 1).disabled, button "Y" 2, (text "Z").selected]).themed colors
+    onEvent := fun _ => some 99 }
+  let s := (app.start ⟨5,3⟩).1
+  let cs := s.frame.buffer.cells
+  check "disabled skips focus" (s.frame.targets.size == 1 && cs[0]!.style.fg == colors.disabled.fg)
+  check "focused and selected" (cs[5]!.style.fg == some .red && cs[10]!.style.fg == some .cyan)
+  check "disabled blocks click" ((app.dispatch s (.click 0 0)).1.model == 0)
+  check "enabled activates" ((app.dispatch s (.key .enter)).1.model == 2)
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -379,6 +393,7 @@ def main (args : List String) : IO Unit := do
   testOverlay
   testPanes
   testNavigation
+  testTheme
   testGallery
   testEditors
   testForms

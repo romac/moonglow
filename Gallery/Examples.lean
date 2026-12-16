@@ -159,6 +159,16 @@ def examples : Array Example := #[
     vbox [
       select `color colors m.choice Msg.choice,
       (multiSelect metrics Msg.multi).widget `metrics m.multi]),
+  showcase "Theme" (fun m =>
+    let colors : Theme := {
+      normal := { fg := some .white }
+      focused := { fg := some .cyan }
+      selected := { fg := some .yellow }
+      disabled := { fg := some (.rgb 120 127 138) } }
+    (vbox [
+      (checkbox "Enable" Msg.checked).widget `enable m.checked,
+      (button "Run" (.note "Running")).disabled (!m.checked),
+      (text "Chosen").selected]).themed colors),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

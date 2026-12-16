@@ -39,7 +39,7 @@ def ListView.rows (items : Array String) (state : ListView.State) (size : Size)
     vbox (visible.toList.zipIdx.map fun (label, i) =>
       let active := state.selected == state.offset+i
       let row := text ((if active then "› " else "  ") ++ label.replace "\n" " ")
-      if active then row.styled { reverse := some focused, bold := some true } else row)
+      if active then row.selected.styled { reverse := some focused } else row)
 /-- Single-line rows, one tab stop. Selection changes and activation are
 separate so an application can preview an item before opening it. -/
 def listView (items : Array String) (change : ListView.State → Msg)

@@ -33,7 +33,7 @@ private def crop (content : Widget Msg) (offset : Scroll) : Widget Msg :=
       let window : Rect := { toSize := area.toSize, x := offset.x, y := offset.y }
       let size := content.preferred
       let draw := fun (active : Bool) (focus : Nat) =>
-        content.draw { toSize := size } style { buffer := .blank size, focus, active }
+        content.draw { toSize := size } style { buffer := .blank size, focus, active, theme := frame.theme }
       -- Hidden children must not consume tab stops. Determine the visible
       -- focus index before drawing the focused child and its cursor.
       let mut src := draw false 0

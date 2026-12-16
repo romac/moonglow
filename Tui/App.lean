@@ -96,6 +96,7 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg Ã
         | .emit msg => return app.send current msg
         | .consume => return (current, .none)
         | .pass => break
+    if barrier.isSome then return (current, .none)
   | _ =>
     if let some target := f.targets[f.focus]? then
       match target.handle event with

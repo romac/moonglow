@@ -15,9 +15,17 @@ structure Target (Msg : Type) where
   id : Option Lean.Name
   handle : Event → Reply Msg
 
+structure Theme where
+  normal : Style := {}
+  focused : Style := {}
+  selected : Style := { bold := some true }
+  disabled : Style := { fg := some (.rgb 120 127 138), reverse := some false }
+  deriving Inhabited
+
 structure Frame (Msg : Type) where
   buffer : Buffer
   focus : Nat := 0
+  theme : Theme := {}
   active : Bool := true
   cursor : Option (Nat × Nat) := none
   barriers : Array (Rect × Nat) := #[]
@@ -63,6 +71,7 @@ def interactive (preferred : Size) (id : Option Lean.Name)
         if let some (x, y) := cursor area.toSize then
           if x < area.width && y < area.height then
             out := { out with cursor := some (area.x+x, area.y+y) }
+      let style := if selected then style.merge frame.theme.focused else style
       return (body area.toSize selected).draw area style out }
 
 /-- The application stores state. A component emits the application's own
@@ -105,6 +114,29 @@ def hbox (children : List (Widget Msg)) : Widget Msg := stack .horizontal childr
 def vbox (children : List (Widget Msg)) : Widget Msg := stack .vertical children
 
 namespace Widget
+
+/-- A theme is scoped to the subtree. Explicit child styles take precedence. -/
+def themed (w : Widget Msg) (theme : Theme) : Widget Msg :=
+  { w with draw := fun r style f =>
+    let out := w.draw r (style.merge theme.normal) { f with theme }
+    { out with theme := f.theme } }
+
+def selected (w : Widget Msg) : Widget Msg :=
+  { w with draw := fun r style f => w.draw r (style.merge f.theme.selected) f }
+
+-- Drop all interaction metadata from the disabled subtree, including
+-- nested targets, while retaining its layout and painted glyphs.
+def disabled (w : Widget Msg) (off := true) : Widget Msg :=
+  if !off then w else
+  { w with draw := fun r style f => Id.run do
+      let out := w.draw r style { f with active := false }
+      let mut cells := out.buffer.cells
+      let size := out.buffer.size
+      for y in [r.y:min size.height (r.y+r.height)] do
+        for x in [r.x:min size.width (r.x+r.width)] do
+          cells := cells.modify (y*size.width+x) fun c =>
+            { c with style := c.style.merge f.theme.disabled }
+      return { f with buffer := ⟨size,cells⟩, barriers := f.barriers.push (r, f.targets.size) } }
 
 def fixed (w : Widget Msg) (n : Nat) : Widget Msg := { w with constraint := some (.fixed n) }
 def fill (w : Widget Msg) (weight := 1) : Widget Msg := { w with constraint := some (.fill weight) }
