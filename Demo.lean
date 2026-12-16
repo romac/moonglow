@@ -1,7 +1,7 @@
 import Demo.Training
 
 namespace Demo
-open Tui
+open Moonglow
 
 abbrev View := Widget Msg
 

@@ -1,6 +1,6 @@
-import Tui.Widget
+import Moonglow.Widget
 
-namespace Tui
+namespace Moonglow
 
 /-- Dot coordinates start at the top left. The most recent dot in a cell
 sets the color of all eight dots, as required by terminal text rendering. -/
@@ -91,4 +91,4 @@ def canvas (paint : Canvas → Canvas) : Widget Msg :=
       let c := paint (.blank r.toSize)
       { frame with buffer := c.draw r style frame.buffer } }
 
-end Tui
+end Moonglow

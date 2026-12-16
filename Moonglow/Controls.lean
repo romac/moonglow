@@ -1,6 +1,6 @@
-import Tui.Widget
+import Moonglow.Widget
 
-namespace Tui
+namespace Moonglow
 
 variable {Msg : Type}
 
@@ -231,4 +231,4 @@ def table (columns : List (String × Constraint)) (rows : Array (List (Widget Ms
   let header := row (columns.map fun (name, _) => (text name).bold.foreground .cyan)
   vbox [header.fixed 1, (viewport (rows.map row) offset).fill]
 
-end Tui
+end Moonglow

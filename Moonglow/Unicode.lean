@@ -1,6 +1,6 @@
-import Tui.UnicodeData
+import Moonglow.UnicodeData
 
-namespace Tui
+namespace Moonglow
 namespace Unicode
 
 -- Bits 0–3 index the grapheme class. Bits 4–5 encode Indic conjunct
@@ -85,4 +85,4 @@ def glyphs (s : String) : Array (String × Nat) := Id.run do
   if !group.isEmpty then result := result.push (group,cells)
   return result
 
-end Tui
+end Moonglow

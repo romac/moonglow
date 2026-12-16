@@ -1,6 +1,6 @@
-import Tui.Editor
+import Moonglow.Editor
 
-namespace Tui
+namespace Moonglow
 
 /-- Cursor positions are absolute sample numbers so the same point stays
 selected when new samples arrive and the oldest samples are evicted. -/
@@ -81,4 +81,4 @@ def LogNav.handle (s : LogNav) (entries : Array LogEntry) (size : Size) (e : Eve
       some ({ s with matchIndex := some i }.fit entries size)
     | _ => none
 
-end Tui
+end Moonglow

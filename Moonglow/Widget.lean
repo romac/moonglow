@@ -1,8 +1,8 @@
-import Tui.Buffer
-import Tui.Raster
-import Tui.Event
+import Moonglow.Buffer
+import Moonglow.Raster
+import Moonglow.Event
 
-namespace Tui
+namespace Moonglow
 
 /-- Consuming a key without sending a message still blocks app shortcuts. -/
 inductive Reply (Msg : Type) where
@@ -221,4 +221,4 @@ def borderWith (w : Widget Msg) (kind : Border) : Widget Msg :=
 def border (w : Widget Msg) : Widget Msg := w.borderWith .single
 
 end Widget
-end Tui
+end Moonglow

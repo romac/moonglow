@@ -1,6 +1,6 @@
-import Tui.Controls
+import Moonglow.Controls
 
-namespace Tui
+namespace Moonglow
 
 abbrev Spans := List (String × Style)
 
@@ -276,4 +276,4 @@ def diffView (lines : List DiffLine) (mode := DiffMode.unified) : Widget Msg :=
     | .sideBySide, .remove s => [pair (minus s) (text "")]
     | .sideBySide, .change a b => [pair (minus a) (plus b)])
 
-end Tui
+end Moonglow

@@ -1,6 +1,6 @@
-import Tui.Controls
+import Moonglow.Controls
 
-namespace Tui
+namespace Moonglow
 
 structure ListView.State where
   selected : Nat := 0
@@ -57,4 +57,4 @@ def listView (items : Array String) (change : ListView.State → Msg)
       | .consume => .consume
   view := ListView.rows items
 
-end Tui
+end Moonglow

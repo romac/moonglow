@@ -1,7 +1,7 @@
-import Tui.Controls
-import Tui.Overlay
+import Moonglow.Controls
+import Moonglow.Overlay
 
-namespace Tui
+namespace Moonglow
 
 def scrollbar (axis : Axis) (total visible offset : Nat) : Widget Msg :=
   responsive fun size =>
@@ -120,4 +120,4 @@ def splitPane (id : Lean.Name) (axis : Axis) (position : Nat) (change : Nat → 
         if focused then (text glyph).foreground .cyan else text glyph
       second.draw b style (divider.draw bar style (first.draw a style frame)) }
 
-end Tui
+end Moonglow

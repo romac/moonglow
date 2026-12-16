@@ -1,7 +1,7 @@
-import Tui
+import Moonglow
 
 namespace Gallery
-open Tui
+open Moonglow
 
 structure Model where
   page : ListView.State := {}

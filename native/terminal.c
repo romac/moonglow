@@ -24,7 +24,7 @@ static void restore_handlers(int count) {
     }
 }
 
-uint32_t tui_start(void) {
+uint32_t moonglow_start(void) {
     if (active || !isatty(STDOUT_FILENO) || tcgetattr(STDIN_FILENO, &saved))
         return 1;
 
@@ -47,7 +47,7 @@ uint32_t tui_start(void) {
     return 0;
 }
 
-uint32_t tui_stop(void) {
+uint32_t moonglow_stop(void) {
     int result;
     do {
         result = tcsetattr(STDIN_FILENO, TCSANOW, &saved);
@@ -57,14 +57,14 @@ uint32_t tui_stop(void) {
     return result != 0;
 }
 
-uint32_t tui_size(void) {
+uint32_t moonglow_size(void) {
     struct winsize ws;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws)) return 0;
     return ((uint32_t)ws.ws_row << 16) | ws.ws_col;
 }
 
 // 0..255 are bytes, 256 is a timeout and 257 ends the session.
-uint32_t tui_read(uint32_t timeout) {
+uint32_t moonglow_read(uint32_t timeout) {
     if (interrupted) return 257;
     struct pollfd fd = { .fd = STDIN_FILENO, .events = POLLIN };
     int ready = poll(&fd, 1, (int)timeout);

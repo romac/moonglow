@@ -1,6 +1,6 @@
-import Tui.App
+import Moonglow.App
 
-namespace Tui.Test
+namespace Moonglow.Test
 
 /-- Snapshot visible text, retaining all spacing. Inspect frame.buffer.cells
 directly to assert colors, attributes, and continuation cells. -/
@@ -14,4 +14,4 @@ def lines (frame : Frame Msg) : Array String := Id.run do
     rows := rows.push row
   return rows
 
-end Tui.Test
+end Moonglow.Test

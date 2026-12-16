@@ -1,7 +1,7 @@
 import Lake
 open System Lake DSL
 
-package tui where
+package moonglow where
   version := v!"0.1.0"
 
 input_file terminalSource where
@@ -12,7 +12,7 @@ target terminalObject pkg : FilePath := do
     #["-I", (← getLeanIncludeDir).toString] #["-O2", "-Wall", "-Wextra"] "cc"
 
 @[default_target]
-lean_lib Tui where
+lean_lib Moonglow where
   moreLinkObjs := #[terminalObject]
 
 @[default_target]

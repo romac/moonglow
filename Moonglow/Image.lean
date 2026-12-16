@@ -1,6 +1,6 @@
-import Tui.Widget
+import Moonglow.Widget
 
-namespace Tui
+namespace Moonglow
 
 inductive Graphics where
   | blocks | auto | kitty
@@ -26,4 +26,4 @@ def image (raster : Raster) (mode := Graphics.blocks) : Widget Msg :=
         else frame.images.push { area, raster, detect := mode == .auto }
       return { frame with buffer := b, images } }
 
-end Tui
+end Moonglow

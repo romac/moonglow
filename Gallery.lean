@@ -1,7 +1,7 @@
 import Gallery.Examples
 
 namespace Gallery
-open Tui
+open Moonglow
 
 def update (m : Model) : Msg → Model × Cmd Msg
   | .page page => ({ m with page, source := {}, note := "" }, .none)
@@ -85,7 +85,7 @@ def view (m : Model) : View := responsive fun size =>
   let content := if size.width >= 100 then hbox [preview.fill, code.fill]
     else vbox [preview.fill, code.fill]
   let note := if m.note.isEmpty then hint name else m.note
-  let header := hbox [badge "Tui" .cyan, (text "  Widget gallery").bold.fill,
+  let header := hbox [badge "Moonglow" .cyan, (text "  Widget gallery").bold.fill,
     text s!"{i+1} / {names.size} "]
   let layout := if size.width < 54 then vbox [menu.fixed 4, content.fill]
     else hbox [menu.fixed 19, content.fill]

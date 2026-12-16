@@ -1,6 +1,6 @@
-import Tui.ListView
+import Moonglow.ListView
 
-namespace Tui
+namespace Moonglow
 
 -- Both hit testing and painting use the same slice of the tab strip.
 private def visibleTabs (names : Array String) (active width : Nat) : Array (Nat × Nat × String) := Id.run do
@@ -146,4 +146,4 @@ def dataTable (cols : Array Column) (rows : Array (Array String)) (change : Tabl
         lines := lines.push (if i == list.selected then w.selected.styled {reverse := some focused} else w)
       return vbox lines.toList }
 
-end Tui
+end Moonglow

@@ -1,7 +1,7 @@
-import Tui.Unicode
-import Tui.Layout
+import Moonglow.Unicode
+import Moonglow.Layout
 
-namespace Tui
+namespace Moonglow
 
 inductive Color where
   | black | red | green | yellow | blue | magenta | cyan | white
@@ -157,4 +157,4 @@ theorem Buffer.replay_diff (old next : Buffer) (size : old.size = next.size)
   · rfl
   · next h => rw [Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
 
-end Tui
+end Moonglow

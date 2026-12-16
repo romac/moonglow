@@ -1,8 +1,8 @@
-import Tui.Overlay
-import Tui.Subscription
-import Tui.Terminal
+import Moonglow.Overlay
+import Moonglow.Subscription
+import Moonglow.Terminal
 
-namespace Tui
+namespace Moonglow
 
 inductive Cmd (Msg : Type) where
   | none
@@ -188,4 +188,4 @@ def run : IO Unit := Terminal.withScreen do
     Terminal.clearImages (← images.get).size
 
 end App
-end Tui
+end Moonglow

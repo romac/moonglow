@@ -1,6 +1,6 @@
-import Tui.Widget
+import Moonglow.Widget
 
-namespace Tui
+namespace Moonglow
 
 def Rect.contains (r : Rect) (x y : Nat) : Bool :=
   r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height
@@ -31,4 +31,4 @@ def modal (base dialog : Widget Msg) (dismiss : Msg) : Widget Msg :=
     { f with buffer := back.buffer, targets := #[], barriers := #[], cursor := none, dismiss := some dismiss } }
   overlay backdrop dialog
 
-end Tui
+end Moonglow

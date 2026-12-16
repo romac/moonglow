@@ -1,6 +1,6 @@
-import Tui.ListView
+import Moonglow.ListView
 
-namespace Tui
+namespace Moonglow
 
 def breadcrumbs (path : List String) (visit : Nat → Msg) : Widget Msg :=
   hbox ((path.zipIdx.map fun (label,i) =>
@@ -103,4 +103,4 @@ def filePicker (id : Lean.Name) (state : FilePicker) (change : FilePicker → Ms
   let files := listView labels (fun list => change {state with list}) activate
   vbox [text state.directory.toString .left .ellipsis, (files.widget id state.list).fill]
 
-end Tui
+end Moonglow

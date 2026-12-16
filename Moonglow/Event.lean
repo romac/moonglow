@@ -1,6 +1,6 @@
-import Tui.Layout
+import Moonglow.Layout
 
-namespace Tui
+namespace Moonglow
 
 inductive Key where
   | char (c : Char)
@@ -21,4 +21,4 @@ inductive Event where
   | focus (active : Bool)
   deriving BEq, Repr
 
-end Tui
+end Moonglow

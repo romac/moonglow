@@ -1,6 +1,6 @@
-import Tui
+import Moonglow
 
-open Tui
+open Moonglow
 
 namespace Counter
 

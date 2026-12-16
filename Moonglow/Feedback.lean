@@ -1,7 +1,7 @@
-import Tui.Overlay
-import Tui.Controls
+import Moonglow.Overlay
+import Moonglow.Controls
 
-namespace Tui
+namespace Moonglow
 
 inductive Severity where
   | info | success | warning | error
@@ -67,4 +67,4 @@ def keyValue (items : List (String × String)) : Widget Msg :=
     ((text k).foreground .cyan).fixed (width+2),
     (text v .left .ellipsis).fill])
 
-end Tui
+end Moonglow

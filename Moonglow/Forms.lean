@@ -1,7 +1,7 @@
-import Tui.Editor
-import Tui.ListView
+import Moonglow.Editor
+import Moonglow.ListView
 
-namespace Tui
+namespace Moonglow
 
 private def toggle (label off onLabel : String) (change : Bool → Msg) : Component Bool Msg where
   init := false
@@ -128,4 +128,4 @@ def form (fields : List (Widget Msg)) (validation : Except String Msg) (label :=
     | .ok msg => button label msg
   vbox (fields ++ [submit])
 
-end Tui
+end Moonglow

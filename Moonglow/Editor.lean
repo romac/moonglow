@@ -1,6 +1,6 @@
-import Tui.Controls
+import Moonglow.Controls
 
-namespace Tui
+namespace Moonglow
 
 namespace TextInput
 
@@ -136,4 +136,4 @@ end TextInput
 def textInput (change : TextInput.State → Msg) := TextInput.editor false change
 def textArea (change : TextInput.State → Msg) := TextInput.editor true change
 
-end Tui
+end Moonglow

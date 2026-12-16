@@ -1,4 +1,4 @@
-namespace Tui
+namespace Moonglow
 
 structure Size where
   width : Nat
@@ -76,4 +76,4 @@ def layout (area : Rect) (axis : Axis) (sizes : List Constraint) : Array Rect :=
     rest := remaining
   return result
 
-end Tui
+end Moonglow

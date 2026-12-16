@@ -1,7 +1,7 @@
-import Tui
+import Moonglow
 
 namespace Demo
-open Tui
+open Moonglow
 
 def total := 5000
 def capacity := 512

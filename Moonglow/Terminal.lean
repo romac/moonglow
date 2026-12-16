@@ -1,13 +1,13 @@
-import Tui.Buffer
-import Tui.Raster
-import Tui.Event
+import Moonglow.Buffer
+import Moonglow.Raster
+import Moonglow.Event
 
-namespace Tui.Terminal
+namespace Moonglow.Terminal
 
-@[extern "tui_start"] private opaque start : BaseIO UInt32
-@[extern "tui_stop"] private opaque stop : BaseIO UInt32
-@[extern "tui_size"] private opaque dimensions : BaseIO UInt32
-@[extern "tui_read"] private opaque readByte (timeout : UInt32) : BaseIO UInt32
+@[extern "moonglow_start"] private opaque start : BaseIO UInt32
+@[extern "moonglow_stop"] private opaque stop : BaseIO UInt32
+@[extern "moonglow_size"] private opaque dimensions : BaseIO UInt32
+@[extern "moonglow_read"] private opaque readByte (timeout : UInt32) : BaseIO UInt32
 
 private def output (s : String) : IO Unit := do
   if s.isEmpty then return
@@ -17,7 +17,7 @@ private def output (s : String) : IO Unit := do
 
 /-- Acquire the alternate screen and restore terminal state even on IO errors. -/
 def withScreen (action : IO α) : IO α := do
-  if (← start) != 0 then throw (IO.userError "Tui needs an interactive terminal on stdin and stdout")
+  if (← start) != 0 then throw (IO.userError "Moonglow needs an interactive terminal on stdin and stdout")
   try
     output "\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1002h\x1b[?1004h\x1b[?2004h"
     action
@@ -186,4 +186,4 @@ def poll (timeout : UInt32) : IO Poll := do
       if let some c := s.toList.head? then return .event (.key (.char c))
     return .idle
 
-end Tui.Terminal
+end Moonglow.Terminal

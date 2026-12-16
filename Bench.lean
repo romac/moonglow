@@ -1,6 +1,6 @@
-import Tui
+import Moonglow
 
-open Tui
+open Moonglow
 
 -- Measure real draws, including allocation and text layout. Moving selection
 -- and scrolling keep the frames distinct while the input data stays fixed.

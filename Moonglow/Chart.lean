@@ -1,7 +1,7 @@
-import Tui.Canvas
-import Tui.Controls
+import Moonglow.Canvas
+import Moonglow.Controls
 
-namespace Tui
+namespace Moonglow
 
 /-- Fixed precision for labels. -/
 def decimal (value : Float) (places := 2) : String := Id.run do
@@ -217,4 +217,4 @@ def boxPlot (values : Array Float) (color : Color := .cyan) : Widget Msg :=
     (layer.rect (x 1) y (x 3-x 1+1) h color).rect (x 2) y 1 h .yellow
   vbox [graph.fill, text s!"{decimal (quartile 0)}  median {decimal (quartile 2)}  {decimal (quartile 4)}"]
 
-end Tui
+end Moonglow

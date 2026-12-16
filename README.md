@@ -1,4 +1,4 @@
-# Tui
+# Moonglow
 
 A compositional terminal UI library for Lean 4.36. A pure view describes the whole screen. The runtime compares styled cells with the previous frame and writes only the changes.
 
@@ -48,11 +48,11 @@ Try pressing `2`, then `+` twice and ← to inspect a particular loss value. Use
 
 ## Write an app
 
-For a sibling Lake project, add `require tui from "../tui"` to its `lakefile.lean`. Build the executable with Lake so it links the native terminal bridge.
+For a sibling Lake project, add `require moonglow from "../moonglow"` to its `lakefile.lean`. Build the executable with Lake so it links the native terminal bridge.
 
 ```lean
-import Tui
-open Tui
+import Moonglow
+open Moonglow
 
 def app : App Nat Unit where
   init := (0, .none)
@@ -92,38 +92,38 @@ Use `textInput change` and `textArea change` with `TextInput.State`. Initialize 
 
 ### Navigation and data
 
-- [Collections](Tui/Collections.lean) provides `menu`, `breadcrumbs`, `accordion`, `paginator` and `filePicker`. Use → or Enter to open a submenu and ← or Escape to return. Page and path indices start at zero.
+- [Collections](Moonglow/Collections.lean) provides `menu`, `breadcrumbs`, `accordion`, `paginator` and `filePicker`. Use → or Enter to open a submenu and ← or Escape to return. Page and path indices start at zero.
 - In the Files example, activate **Browse current directory** to list entries. Press Enter on a directory to navigate or on a file to display its path. The gallery runs `FilePicker.read` in a command and reports IO errors. Selecting a file never reads its contents.
-- [Data](Tui/Data.lean) provides `tabBar` and `dataTable`. Tab strips keep the selected tab in view. Use ← and → or click a tab. In a table, use the arrows to select a cell, Enter or a header click to sort, and `+` or `-` to adjust column width. `Table.State.row` indexes the original data even after sorting. Set `Column.less` for numeric ordering.
+- [Data](Moonglow/Data.lean) provides `tabBar` and `dataTable`. Tab strips keep the selected tab in view. Use ← and → or click a tab. In a table, use the arrows to select a cell, Enter or a header click to sort, and `+` or `-` to adjust column width. `Table.State.row` indexes the original data even after sorting. Set `Column.less` for numeric ordering.
 
 ### Layout and feedback
 
 Use `.themed` to scope normal, focused, selected and disabled styles to a subtree. Use `.disabled` to exclude controls from focus traversal and pointer input. `spacer` distributes free space, `separator` draws a divider, and `wrap` flows children onto new rows. For explicit column and row constraints, use `trackGrid` with zero-based `GridCell` positions and spans. Pass a `Panel` to `.panel` to choose the border, alignment and footer.
 
-[Feedback](Tui/Feedback.lean) includes persistent alerts, timed toasts, focus hints, skeletons and key-value rows. Call `Toast.advance` with elapsed milliseconds from a timer. Wrap a control in `tooltip` to reserve a hint line, or place `keyHints` after the controls it describes to show shortcuts for the focused name.
+[Feedback](Moonglow/Feedback.lean) includes persistent alerts, timed toasts, focus hints, skeletons and key-value rows. Call `Toast.advance` with elapsed milliseconds from a timer. Wrap a control in `tooltip` to reserve a hint line, or place `keyHints` after the controls it describes to show shortcuts for the focused name.
 
 ### Documents and images
 
-[Documents](Tui/Documents.lean) renders a Markdown subset with headings, bullets, nested asterisk emphasis, inline code, links and fenced code. Prose wraps within the allocated area and links show their destination in parentheses. Give a document vertical space with `.fill` when wrapping. Fenced code keeps the original lines.
+[Documents](Moonglow/Documents.lean) renders a Markdown subset with headings, bullets, nested asterisk emphasis, inline code, links and fenced code. Prose wraps within the allocated area and links show their destination in parentheses. Give a document vertical space with `.fill` when wrapping. Fenced code keeps the original lines.
 
 `codeBlock source` and Lean fences carry string and nested comment state across lines. Pass a custom line highlighter with `codeBlock source (some fun s => [(s, { bold := some true })])`. A named function of type `String → Spans` also works directly.
 
 Use `diffView (alignLines before after) .sideBySide` or pass a list of `DiffLine` edits directly. The default layout is `.unified`. Compute alignment when documents change. It skips shared prefixes and suffixes, then uses a longest common subsequence to align the rest. Time can be quadratic in the size of the changed region.
 
-[Image](Tui/Image.lean) takes a `Raster` of RGB triples in row-major order and stretches it to the allocated cells. By default each cell displays two samples using a half-block. Use `image raster .auto` to query [Kitty graphics support](https://sw.kovidgoyal.net/kitty/graphics-protocol/) once per session. The cell rendering remains visible until a positive reply. Use `.kitty` to force native transmission. Snapshots and images covered by overlays use the cell rendering.
+[Image](Moonglow/Image.lean) takes a `Raster` of RGB triples in row-major order and stretches it to the allocated cells. By default each cell displays two samples using a half-block. Use `image raster .auto` to query [Kitty graphics support](https://sw.kovidgoyal.net/kitty/graphics-protocol/) once per session. The cell rendering remains visible until a positive reply. Use `.kitty` to force native transmission. Snapshots and images covered by overlays use the cell rendering.
 
 In the gallery, select Image and press Tab and Space to enable detection. Tab to **Scroll at native size**, press Space, then Tab into the image and use the arrows to pan. Resize the window to check clipping. Returning to the example list and switching examples should remove the image.
 
 ## Live data and charts
 
-`App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.
+`App.subscriptions` maps a model to a `Moonglow.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.
 
 The runtime polls for input and completions about every 20 ms when idle. Missed timer ticks coalesce. Set `frameIntervalMs` to limit repaints from background updates while keeping input and resize responsive. For high-rate data, return a batch of samples per stream message.
 
-- [Controls](Tui/Controls.lean) provides panels, responsive grids, rich text, badges, gauges, progress bars, tabs, status bars, row viewports, log views and tables with widget cells.
-- [Charts](Tui/Chart.lean) includes line charts, sparklines, histograms, heatmaps, categorical bars, scatter plots and box plots. Box plot whiskers show the finite minimum and maximum. Line charts assume equally spaced samples. Use non-finite values for gaps. A `Plot` configures axes, labels, ranges, reference lines, tick count, grid lines, horizontal bands, legends and the cursor index.
-- [Canvas](Tui/Canvas.lean) draws Braille points, lines, rectangles, circles and polygons on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
-- [Explore](Tui/Explore.lean) provides the dashboard’s navigation state. `ChartNav` tracks an absolute cursor and slices a rolling window. `LogNav` tracks a filter, matching entry and scroll offset in wrapped lines. Pass the same width to navigation and rendering.
+- [Controls](Moonglow/Controls.lean) provides panels, responsive grids, rich text, badges, gauges, progress bars, tabs, status bars, row viewports, log views and tables with widget cells.
+- [Charts](Moonglow/Chart.lean) includes line charts, sparklines, histograms, heatmaps, categorical bars, scatter plots and box plots. Box plot whiskers show the finite minimum and maximum. Line charts assume equally spaced samples. Use non-finite values for gaps. A `Plot` configures axes, labels, ranges, reference lines, tick count, grid lines, horizontal bands, legends and the cursor index.
+- [Canvas](Moonglow/Canvas.lean) draws Braille points, lines, rectangles, circles and polygons on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
+- [Explore](Moonglow/Explore.lean) provides the dashboard’s navigation state. `ChartNav` tracks an absolute cursor and slices a rolling window. `LogNav` tracks a filter, matching entry and scroll offset in wrapped lines. Pass the same width to navigation and rendering.
 
 ### Large tables and logs
 
@@ -135,7 +135,7 @@ Run `lake exe bench` to time the first render and 20 redraws with changing selec
 
 ## Test without a terminal
 
-`app.start size`, `app.dispatch session event`, and `app.send session msg` return a session and a command without executing effects. Import `Tui.Test` for `Tui.Test.lines session.frame`. See [Tests.lean](Tests.lean) for examples.
+`app.start size`, `app.dispatch session event`, and `app.send session msg` return a session and a command without executing effects. Import `Moonglow.Test` for `Moonglow.Test.lines session.frame`. See [Tests.lean](Tests.lean) for examples.
 
 ```sh
 lake build

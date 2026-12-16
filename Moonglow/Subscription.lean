@@ -1,4 +1,4 @@
-namespace Tui
+namespace Moonglow
 
 /-- Keys identify subscriptions across model transitions. Change the key to
 restart a stream. A stream reads one message at a time until it returns none. -/
@@ -75,4 +75,4 @@ def Scheduler.stop (s : Scheduler Msg) : IO Unit := do
   for (_, a) in s.active do cancel a
 
 end Sub
-end Tui
+end Moonglow

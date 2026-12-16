@@ -1,9 +1,9 @@
 import Gallery
-import Tui
-import Tui.Test
+import Moonglow
+import Moonglow.Test
 import Demo
 
-open Tui
+open Moonglow
 
 private def check (name : String) (condition : Bool) : IO Unit := do
   unless condition do throw (IO.userError name)
@@ -357,7 +357,7 @@ private def testCollections : IO Unit := do
   check "empty page" ((snapshot (paginator 1 0 (fun _ => ())) 20 1)[0]!.contains "0 / 0")
   let pane := accordion [("Top", text "expanded")] (some 0) (fun _ => ())
   check "expanded section" ((snapshot pane 14 2)[1]!.contains "expanded")
-  let files ← FilePicker.read "Tui"
+  let files ← FilePicker.read "Moonglow"
   check "directory and file entries" (files.entries[0]?.map Prod.snd == some true &&
     files.entries.any fun (path,dir) => !dir && path.fileName == some "Collections.lean")
 
@@ -511,7 +511,7 @@ private def testCharts : IO Unit := do
   check "empty heatmap" (snapshot (heatmap #[]) 1 1 == #[" "])
 
 private def testSubscriptions : IO Unit := do
-  let sub : Tui.Sub Nat := .batch [.every "a" 10 1, .every "b" 20 2]
+  let sub : Moonglow.Sub Nat := .batch [.every "a" 10 1, .every "b" 20 2]
   let s : Sub.Scheduler Nat := {}
   let (s, first) ← s.poll sub 100
   let (s, due) ← s.poll sub 110
@@ -522,7 +522,7 @@ private def testSubscriptions : IO Unit := do
   let (s, fresh) ← s.poll sub 220
   check "remove and restart timers" (gone.isEmpty && fresh.isEmpty)
   let count ← IO.mkRef 0
-  let stream : Tui.Sub Nat := .stream "samples" do
+  let stream : Moonglow.Sub Nat := .stream "samples" do
     let i ← count.get
     count.set (i+1)
     return if i < 2 then some i else none

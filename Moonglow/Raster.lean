@@ -1,6 +1,6 @@
-import Tui.Layout
+import Moonglow.Layout
 
-namespace Tui
+namespace Moonglow
 
 /-- Opaque RGB samples in row-major order. -/
 structure Raster where
@@ -66,4 +66,4 @@ def clear (count : Nat) : String := Id.run do
   return out
 
 end Kitty
-end Tui
+end Moonglow

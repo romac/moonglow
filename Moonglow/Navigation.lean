@@ -1,6 +1,6 @@
-import Tui.ListView
+import Moonglow.ListView
 
-namespace Tui
+namespace Moonglow
 
 def paragraph (s : String) (align := Align.left) : Widget Msg :=
   responsive fun _ => text s align .wrap
@@ -106,4 +106,4 @@ def commandPalette (commands : Array (String Ã— Msg)) (change : Palette.State â†
         | .pass => return .pass
         | .consume => return .consume }
 
-end Tui
+end Moonglow
