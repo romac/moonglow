@@ -12,6 +12,13 @@ structure Model where
   source : Scroll := {}
   divider : Nat := 14
   tick : Nat := 0
+  checked : Bool := false
+  live : Bool := true
+  mode : Nat := 0
+  choice : Select.State := {}
+  multi : MultiSelect.State := {}
+  volume : Nat := 50
+  count : TextInput.State := {}
   editor : TextInput.State := {}
   notes : TextInput.State := {}
   dialog : Bool := false
@@ -26,6 +33,13 @@ inductive Msg where
   | source (s : Scroll)
   | resize (n : Nat)
   | note (s : String)
+  | checked (value : Bool)
+  | live (value : Bool)
+  | mode (i : Nat)
+  | choice (s : Select.State)
+  | multi (s : MultiSelect.State)
+  | volume (value : Nat)
+  | count (s : TextInput.State)
   | editor (s : TextInput.State)
   | notes (s : TextInput.State)
   | dialog (visible : Bool)
@@ -132,7 +146,30 @@ def examples : Array Example := #[
   showcase "Editors" (fun m =>
     vbox [
       ((textInput Msg.editor).widget `title m.editor).panel "Title",
-      (((textArea Msg.notes).widget `notes m.notes).panel "Notes").fill])
+      (((textArea Msg.notes).widget `notes m.notes).panel "Notes").fill]),
+  showcase "Options" (fun m =>
+    let modes := #["CPU", "GPU", "Automatic"]
+    vbox [
+      (checkbox "Save logs" Msg.checked).widget `logs m.checked,
+      (switch "Live updates" Msg.live).widget `live m.live,
+      (radioGroup modes Msg.mode).widget `mode m.mode]),
+  showcase "Choices" (fun m =>
+    let colors := #["Cyan", "Blue", "Orange"]
+    let metrics := #["Loss", "Throughput", "Memory"]
+    vbox [
+      select `color colors m.choice Msg.choice,
+      (multiSelect metrics Msg.multi).widget `metrics m.multi]),
+  showcase "Form" (fun m =>
+    let n := m.count.value.toNat?.getD 0
+    let valid := if n > 0 then
+        Except.ok (Msg.note s!"Queued {n} runs at {m.volume}%")
+      else .error "Enter 1–99 runs"
+    form [
+      text "Runs",
+      (numberInput 99 Msg.count).widget `count m.count,
+      text s!"Volume {m.volume}%",
+      (slider 100 Msg.volume).widget `volume m.volume
+    ] valid "Queue")
 ]
 
 end Gallery

@@ -222,6 +222,39 @@ private def testEditors : IO Unit := do
   check "line break" (area.update line size (.key .enter) == .emit (.ofString "abc\nxy\n"))
   check "vertical scroll" (Test.lines ((area.widget `input line).render size) == #["xy   "])
 
+private def testForms : IO Unit := do
+  let size : Size := ⟨10,3⟩
+  let choices := #["a","b","c"]
+  check "toggle" ((checkbox "Flag" id).update false size (.key (.char ' ')) == .emit true)
+  check "switch" ((switch "Live" id).update true size (.click 0 0) == .emit false)
+  check "radio" ((radioGroup choices id).update 0 size (.key .down) == .emit 1)
+  let multi := multiSelect choices id
+  check "multi click" (multi.update {} size (.click 0 2) == .emit ⟨⟨2,0⟩,[2]⟩)
+  check "multi toggle" (multi.update ⟨⟨2,0⟩,[2]⟩ size (.key .enter) == .emit ⟨⟨2,0⟩,[]⟩)
+  let pick : App Select.State Select.State := {
+    init := ({}, .none)
+    update := fun _ s => (s, .none)
+    view := fun s => select `color choices s id }
+  let opened := (pick.dispatch (pick.start size).1 (.key .enter)).1
+  let preview := (pick.dispatch opened (.key .down)).1
+  check "menu cancel" ((pick.dispatch preview (.key .escape)).1.model == {})
+  check "menu accept" ((pick.dispatch preview (.key .enter)).1.model == ⟨1,none⟩)
+  let amount := numberInput 99 id
+  check "invalid paste" (amount.update {} size (.paste "abc") == .consume)
+  check "excess amount" (amount.update {} size (.paste "100") == .consume)
+  check "amount bound" (amount.update (.ofString "99") size (.key .up) == .emit (.ofString "99"))
+  check "slider endpoint" ((slider 100 id).update 0 size (.click 9 0) == .emit 100)
+  let app := Gallery.app
+  let step := fun s k => (app.dispatch s (.key k)).1
+  let page := step (app.start ⟨80,24⟩).1 .end
+  let field := step page .tab
+  check "invalid form has no submit button" (field.frame.targets.size == 4)
+  let valid := step field (.char '3')
+  check "valid form enables submission" (valid.frame.targets.size == 5)
+  let adjusted := step (step valid .tab) .right
+  let submitted := step (step adjusted .tab) .enter
+  check "submit current form" (submitted.model.note == "Queued 3 runs at 51%")
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -348,8 +381,9 @@ def main (args : List String) : IO Unit := do
   testNavigation
   testGallery
   testEditors
+  testForms
   testControls
   testCharts
   testSubscriptions
   testDashboard
-  IO.println "Layout, rendering, input, chart, subscription, and dashboard tests passed."
+  IO.println "Library, dashboard, and gallery tests passed."

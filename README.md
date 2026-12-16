@@ -82,6 +82,14 @@ Use `listView items onChange onActivate` with an array of row labels and a `List
 
 Use `textInput change` and `textArea change` with `TextInput.State`. Initialize non-empty fields with `TextInput.State.ofString`. Shift-Left and Shift-Right extend the selection. Typing or pasting replaces it. The single-line editor passes Enter to the app and the multiline editor inserts a newline. Editing positions count Unicode scalars, so complex graphemes may take multiple steps to edit.
 
+### Form controls
+
+- `checkbox` and `switch` take a label and a Boolean change message. Use Space, Enter, or a click to toggle.
+- `radioGroup` tracks one index. `multiSelect` tracks the highlighted row and a list of checked indices. Use Space to toggle individual entries.
+- `select` expands in place. Use Enter to accept a preview or Escape to cancel it.
+- `slider` accepts a natural number from zero to its maximum. Use Left and Right or click the track. `numberInput` accepts an empty draft or digits up to its maximum, with Up and Down to step.
+- `form fields validation label` takes an `Except String Msg` computed from the model. An error displays a reason. A valid result adds a button that sends the supplied message. The gallery’s Form example combines these controls.
+
 ## Live data and charts
 
 `App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.

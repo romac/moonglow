@@ -12,6 +12,13 @@ def update (m : Model) : Msg → Model × Cmd Msg
   | .source source => ({ m with source }, .none)
   | .resize divider => ({ m with divider }, .none)
   | .note note => ({ m with note }, .none)
+  | .checked checked => ({ m with checked }, .none)
+  | .live live => ({ m with live }, .none)
+  | .mode mode => ({ m with mode }, .none)
+  | .choice choice => ({ m with choice }, .none)
+  | .multi multi => ({ m with multi }, .none)
+  | .volume volume => ({ m with volume, note := "" }, .none)
+  | .count count => ({ m with count, note := "" }, .none)
   | .editor editor => ({ m with editor }, .none)
   | .notes notes => ({ m with notes }, .none)
   | .dialog dialog => ({ m with dialog }, .none)
@@ -25,6 +32,9 @@ private def hint (name : String) : String :=
   | "Palette" => "Type to filter   Enter choose"
   | "Split pane" => "←→ resize or drag divider"
   | "Scrolling" => "Arrow keys or wheel to scroll"
+  | "Options" => "Space toggles   ↑↓ choose a mode"
+  | "Choices" => "Enter opens or accepts   Space toggles"
+  | "Form" => "Type a count   ←→ adjust   Enter submit"
   | "Editors" => "Tab to edit   Shift+←/→ select"
   | "Dialog" => "Enter open   Esc dismiss"
   | _ => "Tab to scroll source"
