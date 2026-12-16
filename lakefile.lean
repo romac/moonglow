@@ -28,3 +28,9 @@ lean_lib Demo
 @[default_target]
 lean_exe dashboard where
   root := `Dashboard
+
+lean_lib Gallery
+
+@[default_target]
+lean_exe gallery where
+  root := `GalleryMain

@@ -1,3 +1,4 @@
+import Gallery
 import Tui
 import Tui.Test
 import Demo
@@ -201,6 +202,31 @@ private def testNavigation : IO Unit := do
   check "empty result" (p.update ⟨"x",{}⟩ size (.key .enter) == .consume)
   check "query reset selection" (p.update ⟨"",⟨1,0⟩⟩ size (.paste "p") == .emit ⟨"p",{}⟩)
 
+private def testGallery : IO Unit := do
+  let app := Gallery.app
+  let first := (app.start ⟨80,24⟩).1
+  let rows := Test.lines first.frame
+  check "gallery snapshot" (rows[2]!.startsWith "│› List           ││› Run 1")
+  check "gallery code" (rows.any (·.contains "listView items"))
+  let mut current := first
+  for item in Gallery.examples do
+    check "compiled source" (item.source.startsWith "(fun " && item.source.endsWith ")")
+    check "gallery selection" ((Test.lines current.frame)[1]!.contains item.name)
+    let small := (app.dispatch current (.resize ⟨40,20⟩)).1
+    check "compact gallery" (small.frame.buffer.cells.size == 800)
+    if item.name == "Dialog" then
+      let tab := (app.dispatch current (.key .tab)).1
+      let opened := (app.dispatch tab (.key .enter)).1
+      check "gallery dialog" (opened.model.dialog && opened.frame.targets.size == 1)
+      let closed := (app.dispatch opened (.key .escape)).1
+      check "gallery restore" (!closed.model.dialog && closed.frame.focus == 1)
+    current := (app.dispatch current (.key .down)).1
+  let progress := Gallery.examples.findIdx? (·.name == "Progress")
+  let m : Gallery.Model := { page := ⟨progress.getD 0,0⟩ }
+  let next := (Gallery.update m .tick).1
+  check "gallery animation" (((Gallery.view m).render ⟨80,24⟩).buffer !=
+    ((Gallery.view next).render ⟨80,24⟩).buffer)
+
 private def testControls : IO Unit := do
   let tiles : Widget Unit := grid 2 [text "a", text "b", text "c"] 4
   check "two columns" (snapshot tiles 8 2 == #["a   b   ", "c       "])
@@ -299,6 +325,7 @@ def main (args : List String) : IO Unit := do
   testOverlay
   testPanes
   testNavigation
+  testGallery
   testControls
   testCharts
   testSubscriptions

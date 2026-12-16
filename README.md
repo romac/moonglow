@@ -13,6 +13,16 @@ lake exe counter
 
 Use `+` or `-`, the up and down arrows, or click a button. Tab and Shift-Tab move focus. Enter or Space activates the focused button. Press `q`, Escape, or Ctrl-C to quit.
 
+## Browse the widget gallery
+
+```sh
+lake exe gallery
+```
+
+Use ↑ and ↓ in the Examples panel to choose a preview. Tab and Shift-Tab move focus between the menu, interactive controls, and the Lean source. The highlighted panel title shows focus. Use the arrows to scroll the source, and press Escape to dismiss a dialog or quit. Wide terminals show code beside the preview.
+
+Try expanding the Tree with →, typing `rt` in the Palette to match “Run tests”, or dragging the divider in Split pane. The gallery embeds the source of each preview at compile time. See [Gallery/Examples.lean](Gallery/Examples.lean) for the examples and [Gallery.lean](Gallery.lean) for event handling.
+
 ## Run the training dashboard
 
 ```sh

@@ -97,4 +97,14 @@ with terminal("dashboard") as (expect, fd, proc):
     assert b"WARN" in expect(b"Filter")
     expect(b"\x1b[?1049l", b"q")
 
-print("Terminal input, dashboard, resize, commands, and restoration passed.")
+with terminal("gallery") as (expect, fd, proc):
+    assert b"Widget gallery" in expect(b"listView")
+    expect(b"\x1b[23;13H2", b"\t\x1b[B\r")
+    expect(b"tree", b"\x1b[Z\x1b[B")
+    expect(b"Widget.lean", b"\t\x1b[C")
+    expect(b"Type to filter", b"\x1b[Z\x1b[B")
+    expect(b"\x1b[?25h", b"\t")
+    expect(b"requested", b"rt\r")
+    expect(b"\x1b[?1049l", b"\x1b")
+
+print("Terminal input, gallery, dashboard, resize, commands, and restoration passed.")

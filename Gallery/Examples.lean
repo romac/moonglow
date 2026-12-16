@@ -1,0 +1,130 @@
+import Tui
+
+namespace Gallery
+open Tui
+
+structure Model where
+  page : ListView.State := {}
+  list : ListView.State := {}
+  tree : TreeView.State := {}
+  palette : Palette.State := {}
+  scroll : Scroll := {}
+  source : Scroll := {}
+  divider : Nat := 14
+  tick : Nat := 0
+  dialog : Bool := false
+  note : String := ""
+
+inductive Msg where
+  | page (s : ListView.State)
+  | list (s : ListView.State)
+  | tree (s : TreeView.State)
+  | palette (s : Palette.State)
+  | scroll (s : Scroll)
+  | source (s : Scroll)
+  | resize (n : Nat)
+  | note (s : String)
+  | dialog (visible : Bool)
+  | tick | quit
+
+abbrev View := Widget Msg
+
+structure Example where
+  name : String
+  build : Model → View
+  source : String
+
+/-- Keep each compiled preview and its exact source in the same value.
+No source files need to be installed alongside the gallery executable. -/
+macro "showcase " label:str body:term : term => do
+  let some code := body.raw.getSubstring? false false
+    | Lean.Macro.throwError "Expected example source"
+  `(Example.mk $label $body $(Lean.quote code.toString))
+
+def examples : Array Example := #[
+  showcase "List" (fun m =>
+    let items := (Array.range 24).map fun i =>
+      s!"Run {i+1}"
+    let choose := fun i => Msg.note s!"Opened run {i+1}"
+    (listView items Msg.list choose).widget `runs m.list),
+  showcase "Tree" (fun m =>
+    let nodes := [
+      TreeNode.node `src "Source" [
+        .node `app "App.lean" [],
+        .node `widget "Widget.lean" []],
+      .node `tests "Tests.lean" []]
+    let choose := fun id => Msg.note (toString id)
+    (tree nodes Msg.tree choose).widget `files m.tree),
+  showcase "Palette" (fun m =>
+    let commands := #[
+      ("Save file", Msg.note "Saved"),
+      ("Run tests", Msg.note "Tests requested"),
+      ("Open folder", Msg.note "Folder selected")]
+    (commandPalette commands Msg.palette).widget `commands m.palette),
+  showcase "Split pane" (fun m =>
+    splitPane `split .horizontal m.divider Msg.resize
+      (text "Left").center
+      (text "Right").center),
+  showcase "Scrolling" (fun m =>
+    let rows := (List.range 40).map fun i =>
+      text s!"Line {i+1}    ABCDEFGHIJKLMNOPQRSTUVWXYZ    0123456789"
+    responsive fun size =>
+      hbox [
+        (scrollView `scroll m.scroll Msg.scroll (vbox rows)).fill,
+        (scrollbar .vertical rows.length size.height m.scroll.y).fixed 1]),
+  showcase "Dialog" (fun m =>
+    let base := (button "Open dialog" (.dialog true)).center
+    let close := button "Close" (.dialog false)
+    if m.dialog then
+      modal base (close.padding 1 |>.panel "Modal") (.dialog false)
+    else base),
+  showcase "Overlay" (fun _ =>
+    overlay (grid 2 [(text "A").border, (text "B").border])
+      ((text "Foreground").padding 1 |>.border)),
+  showcase "Typography" (fun _ =>
+    vbox [
+      richText [("Hello ", { bold := some true }),
+                ("Lean", { fg := some .cyan })],
+      text "",
+      (paragraph "Words wrap to the available width. Resize the terminal to try it." .center).fill]),
+  showcase "Progress" (fun m =>
+    vbox [
+      hbox [spinner m.tick, text "  Processing"],
+      progressBar (m.tick % 101) 100,
+      gauge 7 10 .green,
+      badge "Ready" .cyan]),
+  showcase "Table" (fun _ =>
+    table [("Name", .fixed 10), ("Load", .fill 1)]
+      #[[text "CPU", gauge 3 5],
+        [text "GPU", gauge 4 5 .yellow]]),
+  showcase "Events" (fun _ =>
+    logView #[
+      ⟨"11:00", "INFO", "Started"⟩,
+      ⟨"11:01", "WARN", "Retrying"⟩,
+      ⟨"11:02", "INFO", "Done"⟩]),
+  showcase "Layout" (fun _ =>
+    vbox [
+      tabs ["Build", "Test", "Run"] 1,
+      (grid 2 (["A","B","C","D"].map fun s =>
+        (text s).center.border)).fill,
+      statusBar [("?", "Help"), ("q", "Quit")]]),
+  showcase "Canvas" (fun _ =>
+    canvas fun c =>
+      let x := c.width-1
+      let y := c.height-1
+      (c.line 0 0 x y .cyan).line 0 y x 0 .yellow),
+  showcase "Line chart" (fun _ =>
+    let xs := (Array.range 120).map fun i =>
+      Float.ofNat i / 12
+    lineChart [
+      ⟨"sin", xs.map Float.sin, .cyan⟩,
+      ⟨"cos", xs.map Float.cos, .yellow⟩]
+      { xLabel := "sample", reference := some 0 }),
+  showcase "Distributions" (fun _ =>
+    let xs := #[1.0, 2, 2, 3, 3, 3, 4, 5]
+    vbox [sparkline xs, (histogram xs 5).fill]),
+  showcase "Heatmap" (fun _ =>
+    heatmap #[#[1,2,3,5], #[3,4,6,7], #[1,3,7,9]])
+]
+
+end Gallery
