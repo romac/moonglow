@@ -1,0 +1,24 @@
+import Lake
+open System Lake DSL
+
+package tui where
+  version := v!"0.1.0"
+
+input_file terminalSource where
+  path := "native/terminal.c"
+
+target terminalObject pkg : FilePath := do
+  buildO (pkg.buildDir / "terminal.o") (← terminalSource.fetch)
+    #["-I", (← getLeanIncludeDir).toString] #["-O2", "-Wall", "-Wextra"] "cc"
+
+@[default_target]
+lean_lib Tui where
+  moreLinkObjs := #[terminalObject]
+
+@[default_target]
+lean_exe counter where
+  root := `Counter
+
+@[test_driver]
+lean_exe tests where
+  root := `Tests
