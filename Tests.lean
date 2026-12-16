@@ -72,6 +72,36 @@ private def testInput : IO Unit := do
   let (_, command) := exampleApp.dispatch pasted (.key (.char 'q'))
   check "quit" (command matches .quit)
 
+private def testComponents : IO Unit := do
+  let field : Component Nat Nat := {
+    init := 0
+    preferred := ⟨3, 1⟩
+    view := fun n _ _ => text (toString n)
+    cursor := fun _ _ => some (1, 0)
+    update := fun _ _ event => match event with
+      | .key (.char 'x') => .consume
+      | .click x _ => .emit (10+x)
+      | _ => .pass }
+  let app : App Nat Nat := {
+    init := (field.init, .none)
+    update := fun _ n => (n, .none)
+    view := fun n =>
+      let a := field.widget `field n
+      let b := button "b" 3 (some `button)
+      hbox (if n == 1 then [b, a] else [a, b])
+    onEvent := fun _ => some 1 }
+  let start := (app.start ⟨8, 1⟩).1
+  check "cursor at focused component" (start.frame.cursor == some (1, 0))
+  let silent := (app.dispatch start (.key (.char 'x'))).1
+  check "consumed shortcut" (silent.model == 0)
+  let moved := (app.dispatch silent (.key .up)).1
+  check "pass and preserve named focus" (moved.model == 1 && moved.frame.cursor == some (6, 0))
+  let tabbed := (app.dispatch moved (.key .tab)).1
+  check "unfocused cursor hidden" (tabbed.frame.cursor.isNone)
+  let clicked := (app.dispatch tabbed (.click 7 0)).1
+  check "local mouse coordinates" (clicked.model == 12 && clicked.frame.focus == 0)
+  check "cursor clipped" (((app.start ⟨1, 1⟩).1.frame.cursor).isNone)
+
 private def snapshot (w : Widget Unit) (width height : Nat) : Array String :=
   Test.lines (w.render ⟨width, height⟩)
 
@@ -168,6 +198,7 @@ def main (args : List String) : IO Unit := do
   testLayout
   testRendering
   testInput
+  testComponents
   testControls
   testCharts
   testSubscriptions

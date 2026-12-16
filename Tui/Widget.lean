@@ -1,14 +1,24 @@
 import Tui.Buffer
+import Tui.Event
 
 namespace Tui
 
+/-- Consuming a key without sending a message still blocks app shortcuts. -/
+inductive Reply (Msg : Type) where
+  | pass
+  | consume
+  | emit (message : Msg)
+  deriving BEq, Repr
+
 structure Target (Msg : Type) where
   area : Rect
-  message : Msg
+  id : Option Lean.Name
+  handle : Event → Reply Msg
 
 structure Frame (Msg : Type) where
   buffer : Buffer
   focus : Nat := 0
+  cursor : Option (Nat × Nat) := none
   targets : Array (Target Msg) := #[]
 
 /-- A widget is a preferred size and a pure drawing function. Only the
@@ -32,13 +42,45 @@ def text (s : String) : Widget Msg :=
         b := b.write { area with y := area.y + row } line style
       return { frame with buffer := b } }
 
-def button (label : String) (message : Msg) : Widget Msg :=
-  let body : Widget Msg := text s!"[ {label} ]"
-  { body with draw := fun area style frame =>
-      if area.width == 0 || area.height == 0 then frame else
+def Widget.styled (w : Widget Msg) (patch : Style) : Widget Msg :=
+  { w with draw := fun area style => w.draw area (style.merge patch) }
+
+/-- Register a single tab stop. Clicks are delivered relative to its rectangle.
+The draw function receives the current focus state. -/
+def interactive (preferred : Size) (id : Option Lean.Name)
+    (handle : Size → Event → Reply Msg) (body : Size → Bool → Widget Msg)
+    (cursor : Size → Option (Nat × Nat) := fun _ => none) : Widget Msg :=
+  { preferred
+    draw := fun area style frame => Id.run do
+      if area.width == 0 || area.height == 0 then return frame
       let selected := frame.focus == frame.targets.size
-      let style := if selected then style.merge { reverse := some true } else style
-      body.draw area style { frame with targets := frame.targets.push ⟨area, message⟩ } }
+      let target := Target.mk area id (handle area.toSize)
+      let mut out := { frame with targets := frame.targets.push target }
+      if selected then
+        if let some (x, y) := cursor area.toSize then
+          if x < area.width && y < area.height then
+            out := { out with cursor := some (area.x+x, area.y+y) }
+      return (body area.toSize selected).draw area style out }
+
+/-- The application stores state. A component emits the application's own
+messages so transitions can also trigger commands or update sibling widgets. -/
+structure Component (State Msg : Type) where
+  init : State
+  preferred : Size
+  update : State → Size → Event → Reply Msg
+  view : State → Size → Bool → Widget Msg
+  cursor : State → Size → Option (Nat × Nat) := fun _ _ => none
+
+def Component.widget (c : Component State Msg) (id : Lean.Name) (state : State) : Widget Msg :=
+  interactive c.preferred (some id) (c.update state) (c.view state) (c.cursor state)
+
+def button (label : String) (message : Msg) (id : Option Lean.Name := none) : Widget Msg :=
+  let body : Widget Msg := text s!"[ {label} ]"
+  let handle := fun (_ : Size) (event : Event) => match event with
+    | .key .enter | .key (.char ' ') | .click .. => Reply.emit message
+    | _ => .pass
+  interactive body.preferred id handle fun _ focused =>
+    if focused then body.styled { reverse := some true } else body
 
 private def stack (axis : Axis) (children : List (Widget Msg)) : Widget Msg :=
   let sizes := children.map fun c => c.constraint.getD (.fixed (c.preferred.extent axis))
@@ -63,9 +105,6 @@ namespace Widget
 
 def fixed (w : Widget Msg) (n : Nat) : Widget Msg := { w with constraint := some (.fixed n) }
 def fill (w : Widget Msg) (weight := 1) : Widget Msg := { w with constraint := some (.fill weight) }
-
-def styled (w : Widget Msg) (patch : Style) : Widget Msg :=
-  { w with draw := fun area style => w.draw area (style.merge patch) }
 
 def bold (w : Widget Msg) : Widget Msg := w.styled { bold := some true }
 def foreground (w : Widget Msg) (c : Color) : Widget Msg := w.styled { fg := some c }

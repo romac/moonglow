@@ -57,8 +57,12 @@ def main : IO Unit := app.run
 
 - `view` builds a `Widget Msg`. Combine `text` and `button` with `hbox` and `vbox`. Children use their natural size along the stack axis unless you call `.fixed n` or `.fill weight`. Fixed sizes take priority. Flexible children share the remaining space by weight.
 - `update` returns a new model and a command. Use `.none`, `.quit`, or `.perform action` to run an `IO Msg` task in the background. Its result goes back to `update`. Unhandled IO errors end the session. Cancellation on exit is cooperative.
-- `onEvent` maps unconsumed input and resize events to messages. Focus follows visible button order. Coordinates are zero-based.
+- `onEvent` maps unconsumed input and resize events to messages. Tab follows visible target order. Use unique Lean names for components and optionally for buttons to preserve focus across reordering. Click coordinates inside a component are zero-based and relative to its allocation.
 - For custom widgets, supply a preferred size and a drawing function. Use `Rect.split` or `layout` to allocate space and `Buffer.write` to paint clipped single-line text.
+
+## Interactive components
+
+A `Component State Msg` describes the initial state, preferred size, pure event handler, view, and optional local cursor position. Keep its state in the application model. Render it with ``control.widget `field model.field``. The handler can emit a message for the app to update the state, consume an event silently, or pass it to the app shortcut handler. Tab and Shift-Tab are reserved for focus traversal.
 
 ## Live data and charts
 

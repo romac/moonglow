@@ -70,7 +70,11 @@ def encode (old : Option Buffer) (next : Buffer) : String := Id.run do
   if style != {} then result := result ++ "\x1b[0m"
   return result
 
-def paint (old : Option Buffer) (next : Buffer) : IO Unit := output (encode old next)
+def paint (old : Option Buffer) (next : Buffer) (cursor : Option (Nat × Nat) := none) : IO Unit :=
+  let suffix := match cursor with
+    | some (x, y) => s!"\x1b[{y+1};{x+1}H\x1b[?25h"
+    | none => ""
+  output ("\x1b[?25l" ++ encode old next ++ suffix)
 
 inductive Poll where
   | idle | closed | event (e : Event)

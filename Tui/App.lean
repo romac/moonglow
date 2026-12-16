@@ -26,19 +26,24 @@ namespace App
 
 variable {Model Msg : Type} (app : App Model Msg)
 
-private def render (model : Model) (size : Size) (focus : Nat) : Session Model Msg :=
+private def focusedId (f : Frame Msg) : Option Lean.Name :=
+  f.targets[f.focus]?.bind (·.id)
+
+private def render (model : Model) (size : Size) (focus : Nat)
+    (id : Option Lean.Name := none) : Session Model Msg :=
   let widget := app.view model
   let frame := widget.render size focus
-  -- Resizing or removing a button can invalidate the old tab position.
-  if focus > 0 && focus >= frame.targets.size then ⟨model, widget.render size⟩
-  else ⟨model, frame⟩
+  let desired := match id with
+    | some name => (frame.targets.findIdx? (·.id == some name)).getD 0
+    | none => if focus < frame.targets.size then focus else 0
+  if desired == focus then ⟨model, frame⟩ else ⟨model, widget.render size desired⟩
 
 def start (size : Size) : Session Model Msg × Cmd Msg :=
   (app.render app.init.1 size 0, app.init.2)
 
 def send (session : Session Model Msg) (msg : Msg) : Session Model Msg × Cmd Msg :=
   let (model, cmd) := app.update session.model msg
-  (app.render model session.frame.buffer.size session.frame.focus, cmd)
+  (app.render model session.frame.buffer.size session.frame.focus (focusedId session.frame), cmd)
 
 /-- Handle one input without executing effects. Unconsumed inputs reach
 onEvent, as do resizes after the new geometry has been applied. -/
@@ -47,19 +52,29 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg �
   let n := f.targets.size
   let mut current := session
   match event with
-  | .resize size => current := app.render session.model size f.focus
+  | .resize size => current := app.render session.model size f.focus (focusedId f)
   | .key .tab | .key .backTab =>
     if n > 0 then
       let step := if event == .key .tab then 1 else n-1
       return (app.render session.model f.buffer.size ((f.focus + step) % n), .none)
-  | .key .enter | .key (.char ' ') =>
-    if let some target := f.targets[f.focus]? then return app.send session target.message
   | .click x y =>
-    for target in f.targets, i in [:n] do
+    -- Later draws cover earlier widgets in an overlay.
+    for index in [:n] do
+      let i := n - 1 - index
+      let some target := f.targets[i]? | continue
       let r := target.area
       if r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height then
-        return app.send { session with frame := { f with focus := i } } target.message
-  | _ => pure ()
+        current := app.render session.model f.buffer.size i
+        match target.handle (.click (x-r.x) (y-r.y)) with
+        | .emit msg => return app.send current msg
+        | .consume => return (current, .none)
+        | .pass => break
+  | _ =>
+    if let some target := f.targets[f.focus]? then
+      match target.handle event with
+      | .emit msg => return app.send session msg
+      | .consume => return (session, .none)
+      | .pass => pure ()
   if let some msg := app.onEvent event then return app.send current msg
   return (current, .none)
 
@@ -107,8 +122,8 @@ def run : IO Unit := Terminal.withScreen do
         dirty := false
         paintNow := true
       if paintNow || (dirty && now >= nextPaint) then
-        if dirty then session := app.render session.model size session.frame.focus
-        Terminal.paint previous session.frame.buffer
+        if dirty then session := app.render session.model size session.frame.focus (focusedId session.frame)
+        Terminal.paint previous session.frame.buffer session.frame.cursor
         previous := some session.frame.buffer
         dirty := false
         paintNow := false
