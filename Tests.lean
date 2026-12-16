@@ -321,6 +321,18 @@ private def testPlotOptions : IO Unit := do
   check "middle tick" ((Test.lines frame).any (·.startsWith "5 "))
   check "shaded range" (frame.buffer.cells.any (·.style.fg == some .blue))
 
+private def testFeedback : IO Unit := do
+  let t : Toast := { message := "OK", remaining := 100 }
+  check "toast active" (snapshot (toast (t.advance 99) (text "base")) 4 1 == #[" OK "])
+  check "toast expires" (snapshot (toast (t.advance 100) (text "base")) 4 1 == #["base"])
+  let hints : Widget Unit := vbox [
+    tooltip "Help" (button "A" () (some `a)), button "B" (),
+    keyHints fun id => if id == some `a then [("A","first")] else []]
+  let rows := Test.lines (hints.render ⟨10,4⟩ 0)
+  check "focus hints" (rows[1]!.startsWith "Help" && rows[3]!.startsWith "A first")
+  check "hide hint on blur" (!(Test.lines (hints.render ⟨10,4⟩ 1))[1]!.contains "Help")
+  check "metadata" (snapshot (keyValue [("A","one"),("BB","two")]) 7 2 == #["A   one","BB  two"])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -451,6 +463,7 @@ def main (args : List String) : IO Unit := do
   testData
   testExplore
   testPlotOptions
+  testFeedback
   testGallery
   testEditors
   testForms

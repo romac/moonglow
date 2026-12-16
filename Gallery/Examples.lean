@@ -24,6 +24,7 @@ structure Model where
   dialog : Bool := false
   table : Table.State := {}
   tab : Nat := 0
+  notice : Toast := { message := "", remaining := 0 }
   note : String := ""
 
 inductive Msg where
@@ -47,6 +48,7 @@ inductive Msg where
   | dialog (visible : Bool)
   | table (s : Table.State)
   | tab (index : Nat)
+  | notify
   | tick | quit
 
 abbrev View := Widget Msg
@@ -197,6 +199,20 @@ def examples : Array Example := #[
     vbox [
       (tabBar pages Msg.tab).widget `tabs m.tab,
       (text pages[m.tab]!).center.fill]),
+  showcase "Feedback" (fun m =>
+    let base := vbox [
+      alert .info "Select an action",
+      tooltip "Show a temporary notice"
+        (button "Save" .notify (some `save)),
+      button "Cancel" (.note "Cancelled") (some `cancel),
+      keyHints fun id =>
+        if id == some `save then [("Enter","save")]
+        else [("Tab","change focus")]]
+    toast m.notice base),
+  showcase "Metadata" (fun m =>
+    vbox [
+      keyValue [("Name","Cedar"), ("Status","Loading")],
+      (skeleton m.tick).fill]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

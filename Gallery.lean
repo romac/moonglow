@@ -24,7 +24,8 @@ def update (m : Model) : Msg → Model × Cmd Msg
   | .dialog dialog => ({ m with dialog }, .none)
   | .table table => ({ m with table }, .none)
   | .tab tab => ({ m with tab }, .none)
-  | .tick => ({ m with tick := m.tick+1 }, .none)
+  | .notify => ({ m with notice := { message := "Saved", level := .success, remaining := 1800 } }, .none)
+  | .tick => ({ m with tick := m.tick+1, notice := m.notice.advance 100 }, .none)
   | .quit => (m, .quit)
 
 private def hint (name : String) : String :=
@@ -79,7 +80,11 @@ def app : App Model Msg where
   init := ({}, .none)
   update := update
   view := view
-  subscriptions m := if (examples[m.page.selected]?.map (·.name)) == some "Progress" then .every "spin" 100 .tick else .none
+  subscriptions m :=
+    let page := examples[m.page.selected]?.map (·.name)
+    if page == some "Progress" || page == some "Metadata" || m.notice.remaining > 0 then
+      .every "spin" 100 .tick
+    else .none
   onEvent
     | .key .escape | .key (.char 'q') => some .quit
     | _ => none
