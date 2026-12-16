@@ -1,4 +1,4 @@
-import Tui.Widget
+import Tui.Overlay
 import Tui.Subscription
 import Tui.Terminal
 
@@ -21,6 +21,7 @@ structure App (Model Msg : Type) where
 structure Session (Model Msg : Type) where
   model : Model
   frame : Frame Msg
+  opener : Option (Nat × Option Lean.Name) := none
 
 namespace App
 
@@ -36,14 +37,29 @@ private def render (model : Model) (size : Size) (focus : Nat)
   let desired := match id with
     | some name => (frame.targets.findIdx? (·.id == some name)).getD 0
     | none => if focus < frame.targets.size then focus else 0
-  if desired == focus then ⟨model, frame⟩ else ⟨model, widget.render size desired⟩
+  { model, frame := if desired == focus then frame else widget.render size desired }
+
+/-- A change of focus scope happens on a model update, independently of
+whether the update came from input, a command, or a subscription. -/
+private def redraw (session : Session Model Msg) (size : Size) (index : Option Nat := none) :
+    Session Model Msg :=
+  let f := session.frame
+  let previous := focusedId f
+  let next := app.render session.model size (index.getD f.focus) (if index.isSome then none else previous)
+  match f.dismiss, next.frame.dismiss with
+  | none, some _ =>
+    { app.render session.model size 0 with opener := some (f.focus, previous) }
+  | some _, none =>
+    let (i, name) := session.opener.getD (0, none)
+    app.render session.model size i name
+  | _, _ => { next with opener := session.opener }
 
 def start (size : Size) : Session Model Msg × Cmd Msg :=
   (app.render app.init.1 size 0, app.init.2)
 
 def send (session : Session Model Msg) (msg : Msg) : Session Model Msg × Cmd Msg :=
   let (model, cmd) := app.update session.model msg
-  (app.render model session.frame.buffer.size session.frame.focus (focusedId session.frame), cmd)
+  (app.redraw { session with model } session.frame.buffer.size, cmd)
 
 /-- Handle one input without executing effects. Unconsumed inputs reach
 onEvent, as do resizes after the new geometry has been applied. -/
@@ -52,19 +68,22 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg �
   let n := f.targets.size
   let mut current := session
   match event with
-  | .resize size => current := app.render session.model size f.focus (focusedId f)
+  | .resize size => current := app.redraw session size
   | .key .tab | .key .backTab =>
     if n > 0 then
       let step := if event == .key .tab then 1 else n-1
-      return (app.render session.model f.buffer.size ((f.focus + step) % n), .none)
+      return (app.redraw session f.buffer.size (some ((f.focus + step) % n)), .none)
   | .click x y =>
+    let barrier := f.barriers.findRev? fun (r, _) => r.contains x y
     -- Later draws cover earlier widgets in an overlay.
     for index in [:n] do
       let i := n - 1 - index
+      if let some (_, limit) := barrier then
+        if i < limit then return (session, .none)
       let some target := f.targets[i]? | continue
       let r := target.area
-      if r.x <= x && x < r.x + r.width && r.y <= y && y < r.y + r.height then
-        current := app.render session.model f.buffer.size i
+      if r.contains x y then
+        current := app.redraw session f.buffer.size (some i)
         match target.handle (.click (x-r.x) (y-r.y)) with
         | .emit msg => return app.send current msg
         | .consume => return (current, .none)
@@ -75,6 +94,11 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg �
       | .emit msg => return app.send session msg
       | .consume => return (session, .none)
       | .pass => pure ()
+  if let some dismiss := f.dismiss then
+    match event with
+    | .key .escape => return app.send session dismiss
+    | .resize _ | .focus _ => pure ()
+    | _ => return (current, .none)
   if let some msg := app.onEvent event then return app.send current msg
   return (current, .none)
 
@@ -122,7 +146,7 @@ def run : IO Unit := Terminal.withScreen do
         dirty := false
         paintNow := true
       if paintNow || (dirty && now >= nextPaint) then
-        if dirty then session := app.render session.model size session.frame.focus (focusedId session.frame)
+        if dirty then session := app.redraw session size
         Terminal.paint previous session.frame.buffer session.frame.cursor
         previous := some session.frame.buffer
         dirty := false

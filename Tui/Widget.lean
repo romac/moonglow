@@ -18,7 +18,10 @@ structure Target (Msg : Type) where
 structure Frame (Msg : Type) where
   buffer : Buffer
   focus : Nat := 0
+  active : Bool := true
   cursor : Option (Nat × Nat) := none
+  barriers : Array (Rect × Nat) := #[]
+  dismiss : Option Msg := none
   targets : Array (Target Msg) := #[]
 
 /-- A widget is a preferred size and a pure drawing function. Only the
@@ -53,7 +56,7 @@ def interactive (preferred : Size) (id : Option Lean.Name)
   { preferred
     draw := fun area style frame => Id.run do
       if area.width == 0 || area.height == 0 then return frame
-      let selected := frame.focus == frame.targets.size
+      let selected := frame.active && frame.focus == frame.targets.size
       let target := Target.mk area id (handle area.toSize)
       let mut out := { frame with targets := frame.targets.push target }
       if selected then

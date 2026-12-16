@@ -123,6 +123,29 @@ private def testListView : IO Unit := do
   let empty := listView #[] id (fun i => ⟨i, 0⟩)
   check "empty list" (empty.update {} ⟨4,2⟩ (.key .enter) == .consume)
 
+private def testOverlay : IO Unit := do
+  let base : Widget Nat := hbox [button "A" 1, button "B" 2]
+  let app : App Nat Nat := {
+    init := (0, .none)
+    update := fun _ n => (n, .none)
+    view := fun n =>
+      if n == 2 then modal base (button "X" 0) 0
+      else if n == 3 then overlay base (text "  ")
+      else base
+    onEvent := fun _ => some 99 }
+  let start := (app.start ⟨10,1⟩).1
+  let openDialog := (app.dispatch start (.click 6 0)).1
+  check "dialog focus scope" (openDialog.frame.targets.size == 1 && openDialog.frame.focus == 0)
+  let tabbed := (app.dispatch openDialog (.key .tab)).1
+  check "modal blocks outside click" ((app.dispatch tabbed (.click 0 0)).1.model == 2)
+  check "modal blocks app shortcuts" ((app.dispatch tabbed (.key (.char 'x'))).1.model == 2)
+  let closed := (app.dispatch tabbed (.key .escape)).1
+  check "escape restores opener" (closed.model == 0 && closed.frame.focus == 1)
+  let covered := (app.send start 3).1
+  check "opaque overlay" (Test.lines covered.frame == #["[ A    B ]"])
+  check "covered target" ((app.dispatch covered (.click 4 0)).1.model == 3)
+  check "exposed target" ((app.dispatch covered (.click 0 0)).1.model == 1)
+
 private def snapshot (w : Widget Unit) (width height : Nat) : Array String :=
   Test.lines (w.render ⟨width, height⟩)
 
@@ -221,6 +244,7 @@ def main (args : List String) : IO Unit := do
   testInput
   testComponents
   testListView
+  testOverlay
   testControls
   testCharts
   testSubscriptions
