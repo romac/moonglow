@@ -259,6 +259,14 @@ def examples : Array Example := #[
     scatterPlot #[(0,1),(1,3),(2,4),(2,2),(3,5),(4,4),(5,7)]),
   showcase "Box plot" (fun _ =>
     boxPlot #[1, 3, 4, 5, 5, 6, 9]),
+  showcase "Markdown" (fun _ =>
+    markdown "# Run report\n- **Loss** improved\n- *Next* run `eval`\n```lean\ndef steps := 42\n```"),
+  showcase "Code" (fun _ =>
+    codeBlock "-- Run settings\ndef steps := 42\ndef name := \"demo\""),
+  showcase "Diff" (fun _ =>
+    let edits := [DiffLine.context "train",
+      .change "steps 10" "steps 20", .add "save"]
+    vbox [diffView edits, separator, diffView edits .sideBySide]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

@@ -362,6 +362,22 @@ private def testPlots : IO Unit := do
   check "even median" ((snapshot (boxPlot #[9,1,5,2]) 32 3)[2]!.contains "median 3.50")
   check "no samples" ((snapshot (boxPlot #[]) 1 1) == #["—"])
 
+private def testDocuments : IO Unit := do
+  let doc : Widget Unit := markdown "# Run\n- **ok** `2`\n*later*\n*open"
+  let frame := doc.render ⟨10,4⟩
+  check "markdown markers" (frame.buffer.cells[0]!.style.bold == some true &&
+    frame.buffer.cells[12]!.style.bold == some true &&
+    frame.buffer.cells[15]!.style.fg == some .yellow &&
+    frame.buffer.cells[20]!.style.italic == some true)
+  check "unmatched marker" ((snapshot doc 10 4)[3]!.startsWith "*open")
+  let code := "def x := \"--\" -- note"
+  check "syntax highlighting preserves source" ((snapshot (codeBlock code) code.length 1) == #[code])
+  check "string and comment" ((highlightLean code).getLast?.map Prod.fst == some "-- note")
+  check "fenced code" ((snapshot (markdown "```lean\n**ok**\n```") 6 1) == #["**ok**"])
+  let edits := [DiffLine.change "a" "b"]
+  check "unified diff" ((snapshot (diffView edits) 3 2) == #["- a", "+ b"])
+  check "parallel diff" ((snapshot (diffView edits .sideBySide) 9 1) == #["- a │ + b"])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -495,6 +511,7 @@ def main (args : List String) : IO Unit := do
   testFeedback
   testCollections
   testPlots
+  testDocuments
   testGallery
   testEditors
   testForms
