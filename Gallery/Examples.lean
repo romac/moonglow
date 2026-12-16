@@ -271,8 +271,7 @@ def examples : Array Example := #[
   showcase "Code" (fun _ =>
     codeBlock "/- Run settings\n   /- draft -/\n-/\ndef steps := 42\ndef name := \"demo\""),
   showcase "Diff" (fun _ =>
-    let edits := [DiffLine.context "train",
-      .change "steps 10" "steps 20", .add "save"]
+    let edits := alignLines "train\nsteps 10" "train\nsteps 20\nsave"
     vbox [diffView edits, separator, diffView edits .sideBySide]),
   showcase "Image" (fun m =>
     let pixels := (Array.range (64*32)).map fun i =>

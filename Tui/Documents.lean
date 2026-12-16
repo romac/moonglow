@@ -192,6 +192,71 @@ inductive DiffLine where
   | remove (line : String)
   | change (before after : String)
 
+-- LCS lengths for the left document against each prefix of the right.
+-- Keep one row, updating left-to-right with the previous diagonal.
+private def lengths (a b : Array String) : Array Nat := Id.run do
+  let mut row := Array.replicate (b.size+1) 0
+  for line in a do
+    let mut diagonal := 0
+    for j in [:b.size] do
+      let up := row[j+1]!
+      let n := if line == b[j]! then diagonal+1 else max up row[j]!
+      row := row.setIfInBounds (j+1) n
+      diagonal := up
+  return row
+
+-- Hirschberg's split avoids a full lines-by-lines matrix. Both recursive
+-- calls use a strictly shorter left side.
+private partial def commonLines (a b : Array String) : Array String := Id.run do
+  if a.isEmpty || b.isEmpty then return #[]
+  if a.size == 1 then return if b.contains a[0]! then a else #[]
+  let left := a.extract 0 (a.size/2)
+  let right := a.extract (a.size/2)
+  let forward := lengths left b
+  let backward := lengths right.reverse b.reverse
+  let mut best := 0
+  let mut split := 0
+  for j in [:b.size+1] do
+    let score := forward[j]! + backward[b.size-j]!
+    if score > best then
+      best := score
+      split := j
+  if best == 0 then return #[]
+  return commonLines left (b.extract 0 split) ++ commonLines right (b.extract split)
+
+/-- Align two raw documents, keeping trailing blank lines. Adjacent
+removals and additions form replacements in order. Compute on changes,
+outside the view, since the changed region can take quadratic time. -/
+def alignLines (before after : String) : List DiffLine := Id.run do
+  let lines := fun (s : String) => if s.isEmpty then #[] else (s.splitOn "\n").toArray
+  let a := lines before
+  let b := lines after
+  let mut first := 0
+  let mut edits := #[]
+  while first < min a.size b.size && a[first]! == b[first]! do
+    edits := edits.push (DiffLine.context a[first]!)
+    first := first+1
+  let mut last := 0
+  while first+last < min a.size b.size && a[a.size-last-1]! == b[b.size-last-1]! do
+    last := last+1
+  let anchors := commonLines (a.extract first (a.size-last)) (b.extract first (b.size-last))
+  let mut i := first
+  let mut j := first
+  for k in [:anchors.size+1] do
+    let mut u := i
+    let mut v := j
+    while u < a.size-last && some a[u]! != anchors[k]? do u := u+1
+    while v < b.size-last && some b[v]! != anchors[k]? do v := v+1
+    for n in [:max (u-i) (v-j)] do
+      if i+n >= u then edits := edits.push (.add b[j+n]!)
+      else if j+n >= v then edits := edits.push (.remove a[i+n]!)
+      else edits := edits.push (.change a[i+n]! b[j+n]!)
+    if let some line := anchors[k]? then edits := edits.push (.context line)
+    i := u+1
+    j := v+1
+  for line in a.extract (a.size-last) do edits := edits.push (.context line)
+  return edits.toList
+
 inductive DiffMode where
   | unified | sideBySide
 

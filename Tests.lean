@@ -429,6 +429,23 @@ private def testMarkdown : IO Unit := do
   check "wrapped Unicode" (snapshot (markdown "a**界界**") 3 2 == #["a界","界 "])
   check "unclosed link" (snapshot (markdown "[x](a") 5 1 == #["[x](a"])
 
+private def testAlignment : IO Unit := do
+  let docs := ["", "a", "a\n", "\n", "a\nb", "b\na\na", "a\n\nb", "a\nx\na\ny\nb"]
+  for a in docs do
+    for b in docs do
+      let edits := alignLines a b
+      let left := edits.filterMap fun edit => match edit with
+        | .context s | .remove s | .change s _ => some s
+        | _ => none
+      let right := edits.filterMap fun edit => match edit with
+        | .context s | .add s | .change _ s => some s
+        | _ => none
+      check "reconstruct both documents" (String.intercalate "\n" left == a && String.intercalate "\n" right == b)
+  check "keep shifted context" (alignLines "a\nb\nc" "b\nc\nd" matches
+    [.remove "a", .context "b", .context "c", .add "d"])
+  check "pair replacements" (alignLines "a\nb" "z" matches [.change "a" "z", .remove "b"])
+  check "preserve final newline" (alignLines "a" "a\n" matches [.context "a", .add ""])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -575,6 +592,7 @@ def main (args : List String) : IO Unit := do
   testImages
   testLexer
   testMarkdown
+  testAlignment
   testGallery
   testEditors
   testForms
