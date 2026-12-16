@@ -13,6 +13,29 @@ lake exe counter
 
 Use `+` or `-`, the up and down arrows, or click a button. Tab and Shift-Tab move focus. Enter or Space activates the focused button. Press `q`, Escape, or Ctrl-C to quit.
 
+## Run the training dashboard
+
+```sh
+lake exe dashboard
+```
+
+This is a local simulation. It starts at step 256 of 5,000, generates a sample every 320 ms, and keeps the last 512 samples in memory. The GPUs, comparison run, and checkpoint names are synthetic. No training process, files, GPU, or network connection are needed. Start at 80×24 or larger to see the full overview.
+
+| Keys | Action |
+| --- | --- |
+| `1`–`7`, Tab, Shift-Tab | Switch between Overview, Metrics, Devices, Saves, Logs, Config, and Analysis |
+| `p`, `?`, `q` | Pause or resume, show shortcuts, quit |
+| ↑ / ↓ or mouse wheel | Select a metric or scroll logs and checkpoints |
+| ← / → | Inspect a step with a crosshair. The time window pans with the cursor |
+| `+` / `-` | Zoom between 16 and 512 samples |
+| `c`, `l` | Toggle the comparison run on the loss plot or switch the vertical scale between linear and logarithmic |
+| `/`, Enter, Escape | Filter logs by step, severity or message, accept the filter, or clear it |
+| `f` | Return to the latest samples, logs and checkpoints |
+
+Try pressing `2`, then `+` twice and ← to inspect a particular loss value. Use `f` to resume tracking the newest step. Press `/`, type `warn` and press Enter to see gradient clipping events. View `7` shows the step-time histogram and per-layer heatmap.
+
+[Demo.lean](Demo.lean) composes the views. [Demo/Training.lean](Demo/Training.lean) contains the simulation and input handling.
+
 ## Write an app
 
 For a sibling Lake project, add `require tui from "../tui"` to its `lakefile.lean`. Build the executable with Lake so it links the native terminal bridge.
@@ -36,6 +59,16 @@ def main : IO Unit := app.run
 - `update` returns a new model and a command. Use `.none`, `.quit`, or `.perform action` to run an `IO Msg` task in the background. Its result goes back to `update`. Unhandled IO errors end the session. Cancellation on exit is cooperative.
 - `onEvent` maps unconsumed input and resize events to messages. Focus follows visible button order. Coordinates are zero-based.
 - For custom widgets, supply a preferred size and a drawing function. Use `Rect.split` or `layout` to allocate space and `Buffer.write` to paint clipped single-line text.
+
+## Live data and charts
+
+`App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.
+
+The runtime polls for input and completions about every 20 ms when idle. Missed timer ticks coalesce. Set `frameIntervalMs` to limit repaints from background updates while keeping input and resize responsive. For high-rate data, return a batch of samples per stream message.
+
+- [Controls](Tui/Controls.lean) provides panels, responsive grids, rich text, badges, gauges, progress bars, tabs, status bars, row viewports, log views and tables with widget cells.
+- [Charts](Tui/Chart.lean) includes line charts, sparklines, histograms and heatmaps. Line charts assume equally spaced samples. Use non-finite values for gaps. A `Plot` configures axes, labels, ranges, reference lines, legends and the cursor index.
+- [Canvas](Tui/Canvas.lean) draws Braille points and lines on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
 
 ## Test without a terminal
 

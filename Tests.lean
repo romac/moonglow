@@ -1,5 +1,6 @@
 import Tui
 import Tui.Test
+import Demo
 
 open Tui
 
@@ -71,6 +72,94 @@ private def testInput : IO Unit := do
   let (_, command) := exampleApp.dispatch pasted (.key (.char 'q'))
   check "quit" (command matches .quit)
 
+private def snapshot (w : Widget Unit) (width height : Nat) : Array String :=
+  Test.lines (w.render ⟨width, height⟩)
+
+private def testControls : IO Unit := do
+  let tiles : Widget Unit := grid 2 [text "a", text "b", text "c"] 4
+  check "two columns" (snapshot tiles 8 2 == #["a   b   ", "c       "])
+  check "wrap at narrow width" (snapshot tiles 4 3 == #["a   ", "b   ", "c   "])
+  check "saturation" (snapshot (gauge 7 4) 4 1 == #["████"])
+  check "zero capacity" (snapshot (gauge 1 0) 4 1 == #["░░░░"])
+  let t : Widget Unit := table [("N", .fixed 2), ("CPU", .fill 1)]
+    #[[text "0", gauge 1 3], [text "1", gauge 2 3]] 1
+  check "scroll preserves header" (snapshot t 5 2 == #["N CPU", "1 ██░"])
+  let logs := #[LogEntry.mk "1" "INFO" "ok", LogEntry.mk "2" "WARN" "slow"]
+  check "filter severity" ((snapshot (logView logs 0 "warN") 20 1)[0]!.contains "slow")
+  check "filter empty" ((snapshot (logView logs 0 "error") 20 1)[0]!.contains "No matching")
+
+private def testCharts : IO Unit := do
+  let dots := canvas (Msg := Unit) fun c => (c.line 0 0 0 3 .green).point 1 3 .yellow
+  check "braille bit order" (snapshot dots 1 1 == #[String.singleton (Char.ofNat 0x28c7)])
+  let plot := fun xs => lineChart (Msg := Unit) [⟨"x", xs, .cyan⟩] { axes := false, legend := false }
+  let gap := snapshot (plot #[1, 0.0/0.0, 2]) 5 1
+  check "gap" (gap[0]!.contains "   ")
+  let spike := snapshot (plot #[0,0,0,10,0,0,0]) 1 4
+  check "spike in compressed data" (spike.all (· != " "))
+  check "no samples" (snapshot (plot #[]) 2 1 == #["  "])
+  check "empty sparkline" (snapshot (sparkline #[]) 3 1 == #["   "])
+  check "negative decimal" (decimal (-0.012) 3 == "-0.012")
+  check "tiny histogram bin" (snapshot (histogram #[0,0,0,0,1] 2) 2 2 == #["█ ", "██"])
+  check "empty heatmap" (snapshot (heatmap #[]) 1 1 == #[" "])
+
+private def testSubscriptions : IO Unit := do
+  let sub : Tui.Sub Nat := .batch [.every "a" 10 1, .every "b" 20 2]
+  let s : Sub.Scheduler Nat := {}
+  let (s, first) ← s.poll sub 100
+  let (s, due) ← s.poll sub 110
+  let (s, late) ← s.poll sub 147
+  let (s, more) ← s.poll sub 150
+  check "timers coalesce without drift" (first.isEmpty && due == #[1] && late == #[1,2] && more == #[1])
+  let (s, gone) ← s.poll .none 201
+  let (s, fresh) ← s.poll sub 220
+  check "remove and restart timers" (gone.isEmpty && fresh.isEmpty)
+  let count ← IO.mkRef 0
+  let stream : Tui.Sub Nat := .stream "samples" do
+    let i ← count.get
+    count.set (i+1)
+    return if i < 2 then some i else none
+  let mut scheduler := s
+  let mut seen := #[]
+  for i in [:100] do
+    let (next, msgs) ← scheduler.poll stream (230+i)
+    seen := seen ++ msgs
+    scheduler := next
+    if (← count.get) >= 3 && i > 10 then break
+    IO.sleep 2
+  scheduler.stop
+  check "stream order and EOF" (seen == #[0,1] && (← count.get) == 3)
+
+private def testDashboard : IO Unit := do
+  let press := fun (m : Demo.Model) k => (Demo.update m (.input (.key k))).1
+  let paused := press Demo.initial (.char 'p')
+  check "paused" ((Demo.update paused .tick).1.step == paused.step)
+  let zoom := press Demo.initial (.char '+')
+  let inspecting := press zoom .left
+  check "zoom and inspect" (inspecting.visible.size == 128 && inspecting.cursor == some 255)
+  let mut m := inspecting
+  for _ in [:600] do m := (Demo.update m .tick).1
+  check "bounded history" (m.history.size == Demo.capacity && m.cursor == some m.history[0]!.step)
+  let follow := press m (.char 'f')
+  check "follow newest" (follow.visible.back!.step == m.step)
+  let search := press m (.char '/')
+  let typed := (Demo.update search (.input (.paste "WARN"))).1
+  let found := press typed .enter
+  check "search" (found.page == 4 && !found.editing && (found.entries.filter (·.matches found.query)).size > 0)
+  let saves := press { m with height := 16 } (.char '4')
+  let older := press saves .down
+  check "checkpoint scroll direction" (older.saveOffset == 1 && (press older .up).saveOffset == 0)
+  let tall := (Demo.update older (.input (.resize ⟨90, 50⟩))).1
+  check "resize clamps scroll" (tall.saveOffset == 0)
+  for i in [:Demo.labels.size] do
+    let w := Demo.view { Demo.initial with page := i }
+    for size in [Size.mk 0 0, ⟨24, 9⟩, ⟨80, 24⟩] do
+      let frame := w.render size
+      check "frame dimensions" (frame.buffer.cells.size == size.width*size.height)
+      check "row widths" ((Test.lines frame).all (fun row => textWidth row == size.width))
+    let screen := String.intercalate "\n" (Test.lines (w.render ⟨96, 28⟩)).toList
+    let markers := #["Tokens/s", "Run 041", "Utilization", "Checkpoints", "following", "AdamW", "Gradient intensity"]
+    check s!"dashboard page {i}" (screen.contains markers[i]!)
+
 -- The pseudo-terminal test exercises the actual asynchronous command loop.
 def main (args : List String) : IO Unit := do
   if args == ["--terminal"] then
@@ -79,4 +168,8 @@ def main (args : List String) : IO Unit := do
   testLayout
   testRendering
   testInput
-  IO.println "Layout, rendering, and input tests passed."
+  testControls
+  testCharts
+  testSubscriptions
+  testDashboard
+  IO.println "Layout, rendering, input, chart, subscription, and dashboard tests passed."

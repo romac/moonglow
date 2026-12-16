@@ -22,3 +22,9 @@ lean_exe counter where
 @[test_driver]
 lean_exe tests where
   root := `Tests
+
+lean_lib Demo
+
+@[default_target]
+lean_exe dashboard where
+  root := `Dashboard

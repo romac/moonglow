@@ -110,6 +110,8 @@ private def escapeSequence : IO Poll := do
   | "O" => return .event (.focus false)
   | "200~" => readPaste
   | _ =>
+    if s.endsWith "M" && (s.startsWith "<64;" || s.startsWith "<65;") then
+      return .event (.wheel (s.startsWith "<64;"))
     if s.startsWith "<0;" && s.endsWith "M" then
       if let [_, col, row] := (s.dropEnd 1).toString.splitOn ";" then
         if let some x := col.toNat? then

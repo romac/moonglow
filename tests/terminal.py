@@ -83,4 +83,18 @@ with terminal("counter", status=1) as (expect, fd, proc):
     expect(b"q quit")
     assert b"\x1b[?1049l" in expect(b"Incomplete bracketed paste", b"\x1b[200~")
 
-print("Terminal input, resize, commands, and restoration passed.")
+with terminal("dashboard") as (expect, fd, proc):
+    assert b"SIM" in expect(b"Events")
+    # Step 256 advances to 257 without a full-screen repaint.
+    assert b"\x1b[2J" not in expect(b"\x1b[1;79H7")
+    expect(b"PAUSED", b"p")
+    expect(b"linear", b"2")
+    expect(b"128", b"+")
+    expect(b"step ", b"\x1b[D")
+    expect(b" LR ", b"\x1b[<65;20;10M")
+    expect(b"Filter", b"/warn\r")
+    resize(fd, 42, 16)
+    assert b"WARN" in expect(b"Filter")
+    expect(b"\x1b[?1049l", b"q")
+
+print("Terminal input, dashboard, resize, commands, and restoration passed.")

@@ -1,4 +1,5 @@
 import Tui.Widget
+import Tui.Subscription
 import Tui.Terminal
 
 namespace Tui
@@ -12,6 +13,8 @@ structure App (Model Msg : Type) where
   init : Model × Cmd Msg
   update : Model → Msg → Model × Cmd Msg
   view : Model → Widget Msg
+  subscriptions : Model → Sub Msg := fun _ => .none
+  frameIntervalMs : Nat := 0
   onEvent : Event → Option Msg := fun _ => none
 
 /-- The most recent frame also serves as a hit map for the next input. -/
@@ -60,42 +63,66 @@ def dispatch (session : Session Model Msg) (event : Event) : Session Model Msg �
   if let some msg := app.onEvent event then return app.send current msg
   return (current, .none)
 
-/-- Only this loop runs commands. Completed tasks re-enter the same
-transition function as messages from the UI. -/
+/-- Background updates may be coalesced into one frame. Input and resize
+are dispatched against the displayed hit map and painted immediately. -/
 def run : IO Unit := Terminal.withScreen do
-  let mut (session, command) := app.start (← Terminal.size)
+  let mut (session, initial) := app.start (← Terminal.size)
   let mut previous := none
+  let mut dirty := false
+  let mut paintNow := true
+  let mut nextPaint := 0
   let tasks ← IO.mkRef (#[] : Array (Task (Except IO.Error Msg)))
+  let scheduler ← IO.mkRef ({} : Sub.Scheduler Msg)
+  let execute := fun (cmd : Cmd Msg) => do
+    match cmd with
+    | .quit => return true
+    | .none => return false
+    | .perform action =>
+      let task ← IO.asTask action
+      tasks.modify (·.push task)
+      return false
   try
+    if ← execute initial then return
     repeat
-      match command with
-      | .quit => break
-      | .none => pure ()
-      | .perform action =>
-        let task ← IO.asTask action
-        tasks.modify (·.push task)
-      let buffer := session.frame.buffer
-      Terminal.paint previous buffer
-      previous := some buffer
-      repeat
-        let size ← Terminal.size
-        if size != buffer.size then
-          (session, command) := app.dispatch session (.resize size)
-          break
-        let pending ← tasks.get
-        let ready ← pending.findIdxM? (fun t => IO.hasFinished t)
-        if let some i := ready then
-          tasks.set (pending.eraseIdxIfInBounds i)
-          let msg ← IO.ofExcept pending[i]!.get
-          (session, command) := app.send session msg
-          break
-        match ← Terminal.poll 25 with
-        | .closed => return
-        | .idle => continue
-        | .event event =>
-          (session, command) := app.dispatch session event
-          break
+      let now ← IO.monoMsNow
+      let (active, messages) ← (← scheduler.get).poll (app.subscriptions session.model) now
+      scheduler.set active
+      let mut queue := messages
+      let pending ← tasks.get
+      let mut waiting := #[]
+      for task in pending do
+        if ← IO.hasFinished task then queue := queue.push (← IO.ofExcept task.get)
+        else waiting := waiting.push task
+      tasks.set waiting
+      for msg in queue do
+        let (model, cmd) := app.update session.model msg
+        if ← execute cmd then return
+        session := { session with model }
+        dirty := true
+      let size ← Terminal.size
+      if session.frame.buffer.size != size then
+        let (updated, cmd) := app.dispatch session (.resize size)
+        if ← execute cmd then return
+        session := updated
+        dirty := false
+        paintNow := true
+      if paintNow || (dirty && now >= nextPaint) then
+        if dirty then session := app.render session.model size session.frame.focus
+        Terminal.paint previous session.frame.buffer
+        previous := some session.frame.buffer
+        dirty := false
+        paintNow := false
+        nextPaint := now + app.frameIntervalMs
+      match ← Terminal.poll 20 with
+      | .closed => return
+      | .idle => continue
+      | .event event =>
+        let (updated, cmd) := app.dispatch session event
+        if ← execute cmd then return
+        session := updated
+        paintNow := true
   finally
+    (← scheduler.get).stop
     for task in ← tasks.get do IO.cancel task
 
 end App

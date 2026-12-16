@@ -12,6 +12,7 @@ inductive Event where
   | key (k : Key)
   | resize (size : Size)
   | click (x y : Nat)
+  | wheel (up : Bool)
   | paste (s : String)
   | focus (active : Bool)
   deriving BEq, Repr
