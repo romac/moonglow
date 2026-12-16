@@ -4,29 +4,56 @@ namespace Tui
 
 abbrev Spans := List (String × Style)
 
-/-- A line highlighter for Lean examples. Strings respect backslash escapes.
-Multiline strings and nested comments require a language parser. -/
-def highlightLean (line : String) : Spans := Id.run do
+private structure LexState where
+  depth : Nat := 0
+  quoted : Bool := false
+
+private def commentStyle : Style := { fg := some .green, italic := some true }
+
+-- Continue a token across lines without putting a newline inside a span.
+private def lexLean (state : LexState) (line : String) : Spans × LexState := Id.run do
   let mut rest := line.toList
   let mut spans := #[]
+  let mut depth := state.depth
+  let mut quoted := state.quoted
   let word := fun (c : Char) => c.isAlphanum || c == '_' || c == '\''
   while !rest.isEmpty do
-    match rest with
-    | [] => break
-    | '-' :: '-' :: _ =>
-      spans := spans.push (String.ofList rest, { fg := some .green, italic := some true })
-      break
-    | '"' :: tail =>
-      rest := tail
-      let mut s := "\""
+    let c :: tail := rest | break
+    if quoted || (depth == 0 && c == '"') then
+      let mut s := if quoted then "" else "\""
+      if !quoted then rest := tail
+      quoted := true
       let mut escaped := false
-      for c in tail do
-        s := s.push c
+      for ch in rest do
+        s := s.push ch
         rest := rest.drop 1
-        if c == '"' && !escaped then break
-        escaped := !escaped && c == '\\'
+        if ch == '"' && !escaped then
+          quoted := false
+          break
+        escaped := !escaped && ch == '\\'
       spans := spans.push (s, { fg := some .yellow })
-    | c :: tail =>
+    else if depth > 0 || (c == '/' && tail.head? == some '-') then
+      let mut s := ""
+      while !rest.isEmpty do
+        match rest with
+        | '/' :: '-' :: more =>
+          depth := depth+1
+          s := s ++ "/-"
+          rest := more
+        | '-' :: '/' :: more =>
+          depth := depth-1
+          s := s ++ "-/"
+          rest := more
+          if depth == 0 then break
+        | ch :: more =>
+          s := s.push ch
+          rest := more
+        | [] => break
+      spans := spans.push (s, commentStyle)
+    else if c == '-' && tail.head? == some '-' then
+      spans := spans.push (String.ofList rest, commentStyle)
+      break
+    else
       let token := if word c then rest.takeWhile word else [c]
       rest := if word c then rest.drop token.length else tail
       let s := String.ofList token
@@ -36,13 +63,23 @@ def highlightLean (line : String) : Spans := Id.run do
       let style : Style := if keywords.contains s then { fg := some .magenta, bold := some true }
         else if c.isDigit then { fg := some .cyan } else {}
       spans := spans.push (s, style)
-  return spans.toList
+  return (spans.toList, ⟨depth,quoted⟩)
+
+def highlightLean (line : String) : Spans := (lexLean {} line).1
 
 private def spanLine (parts : Spans) : Widget Msg :=
   if parts.isEmpty then text "" else richText parts
 
-def codeBlock (source : String) (highlight : String → Spans := highlightLean) : Widget Msg :=
-  vbox ((source.splitOn "\n").map (fun line => spanLine (highlight line)))
+def codeBlock (source : String) (highlight : Option (String → Spans) := none) : Widget Msg := Id.run do
+  let mut rows := #[]
+  let mut state : LexState := {}
+  for line in source.splitOn "\n" do
+    if let some custom := highlight then rows := rows.push (spanLine (custom line))
+    else
+      let (spans,next) := lexLean state line
+      state := next
+      rows := rows.push (spanLine spans)
+  return vbox rows.toList
 
 -- Parse paired markers on one line. Leave unmatched markers visible.
 private def inlineSpans (line : String) : Spans := Id.run do
@@ -78,12 +115,17 @@ backtick code. Unlabelled and Lean fences use the Lean highlighter. -/
 def markdown (source : String) : Widget Msg := Id.run do
   let mut rows := #[]
   let mut fence := none
+  let mut state : LexState := {}
   for line in source.splitOn "\n" do
     if line.startsWith "```" then
+      state := {}
       fence := if fence.isSome then none else some (line.drop 3).trimAscii.toString
     else if let some lang := fence then
-      rows := rows.push (if lang == "" || lang == "lean" then spanLine (highlightLean line)
-        else (text line).foreground .yellow)
+      if lang == "" || lang == "lean" then
+        let (spans,next) := lexLean state line
+        state := next
+        rows := rows.push (spanLine spans)
+      else rows := rows.push ((text line).foreground .yellow)
     else
       let hashes := (line.toList.takeWhile (· == '#')).length
       if hashes > 0 && hashes <= 6 && (line.drop hashes).startsWith " " then

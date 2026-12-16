@@ -404,6 +404,17 @@ private def testImages : IO Unit := do
   check "overlay occludes image" (((overlay native (text "x")).render ⟨2,2⟩).images.isEmpty)
   check "invalid pixel count" ((image { rgb with width := 2 } .kitty : Widget Unit).render ⟨2,2⟩).images.isEmpty
 
+private def testLexer : IO Unit := do
+  let source := "/- x\n/- nested -/\n-/ def x := \"a\n-- b\"\ndef y := 3"
+  for doc in [codeBlock source, markdown ("```lean\n" ++ source ++ "\n```")] do
+    let cells := ((doc : Widget Unit).render ⟨20,5⟩).buffer.cells
+    check "nested comment closes at matching depth" (cells[40]!.style.italic == some true &&
+      cells[43]!.style.fg == some .magenta)
+    check "string protects line comment" (cells[60]!.style.fg == some .yellow &&
+      cells[80]!.style.fg == some .magenta)
+  let custom := fun (s : String) => [(s, ({ fg := some Color.red } : Style))]
+  check "custom highlighter" (((codeBlock "s" custom : Widget Unit).render ⟨1,1⟩).buffer.cells[0]!.style.fg == some .red)
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -548,6 +559,7 @@ def main (args : List String) : IO Unit := do
   testPlots
   testDocuments
   testImages
+  testLexer
   testGallery
   testEditors
   testForms

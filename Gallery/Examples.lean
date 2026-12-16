@@ -269,7 +269,7 @@ def examples : Array Example := #[
   showcase "Markdown" (fun _ =>
     markdown "# Run report\n- **Loss** improved\n- *Next* run `eval`\n```lean\ndef steps := 42\n```"),
   showcase "Code" (fun _ =>
-    codeBlock "-- Run settings\ndef steps := 42\ndef name := \"demo\""),
+    codeBlock "/- Run settings\n   /- draft -/\n-/\ndef steps := 42\ndef name := \"demo\""),
   showcase "Diff" (fun _ =>
     let edits := [DiffLine.context "train",
       .change "steps 10" "steps 20", .add "save"]
