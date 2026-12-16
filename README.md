@@ -80,7 +80,7 @@ Use `listView items onChange onActivate` with an array of row labels and a `List
 - `scrollView name offset change child` scrolls a widget in both directions using arrows, paging keys and the wheel. The child’s preferred size determines the offscreen buffer. Use `viewport` for large lists of rows. A separate `scrollbar axis total visible offset` displays progress.
 - `splitPane name axis position change first second` places a draggable divider after the first pane. Tab to the divider and use the arrow keys to resize it from the keyboard.
 
-Use `textInput change` and `textArea change` with `TextInput.State`. Initialize non-empty fields with `TextInput.State.ofString`. Shift-Left and Shift-Right extend the selection. Typing or pasting replaces it. The single-line editor passes Enter to the app and the multiline editor inserts a newline. Positions count Unicode scalars. Movement and deletion group common accents, flags, and emoji sequences.
+Use `textInput change` and `textArea change` with `TextInput.State`. Initialize non-empty fields with `TextInput.State.ofString`. Shift-Left and Shift-Right extend the selection. Typing or pasting replaces it. The single-line editor passes Enter to the app and the multiline editor inserts a newline. Positions count Unicode scalars. Movement and deletion follow [Unicode 17 extended grapheme boundaries](https://www.unicode.org/reports/tr29/tr29-47.html), including Indic conjuncts, Hangul syllables and joined emoji.
 
 ### Form controls
 
@@ -104,9 +104,15 @@ Use `.themed` to scope normal, focused, selected and disabled styles to a subtre
 
 ### Documents and images
 
-[Documents](Tui/Documents.lean) renders a line-oriented Markdown subset with headings, bullets, bold, italics, inline code and fenced code. `codeBlock` accepts a line highlighter and defaults to simple Lean syntax. Supply aligned `DiffLine` edits to `diffView` and choose `.unified` or `.sideBySide`. Use a scroll view for long documents.
+[Documents](Tui/Documents.lean) renders a Markdown subset with headings, bullets, nested asterisk emphasis, inline code, links and fenced code. Prose wraps within the allocated area and links show their destination in parentheses. Give a document vertical space with `.fill` when wrapping. Fenced code keeps the original lines.
 
-[Image](Tui/Image.lean) takes a `Raster` of RGB triples in row-major order and stretches it to the allocated cells. By default each cell displays two samples using a half-block. On a compatible terminal, select Image in the gallery and toggle **Kitty graphics** to try the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Snapshots, scroll views and images covered by overlays use the cell rendering.
+`codeBlock source` and Lean fences carry string and nested comment state across lines. Pass a custom line highlighter with `codeBlock source (some fun s => [(s, { bold := some true })])`. A named function of type `String → Spans` also works directly.
+
+Use `diffView (alignLines before after) .sideBySide` or pass a list of `DiffLine` edits directly. The default layout is `.unified`. Compute alignment when documents change. It skips shared prefixes and suffixes, then uses a longest common subsequence to align the rest. Time can be quadratic in the size of the changed region.
+
+[Image](Tui/Image.lean) takes a `Raster` of RGB triples in row-major order and stretches it to the allocated cells. By default each cell displays two samples using a half-block. Use `image raster .auto` to query [Kitty graphics support](https://sw.kovidgoyal.net/kitty/graphics-protocol/) once per session. The cell rendering remains visible until a positive reply. Use `.kitty` to force native transmission. Snapshots and images covered by overlays use the cell rendering.
+
+In the gallery, select Image and press Tab and Space to enable detection. Tab to **Scroll at native size**, press Space, then Tab into the image and use the arrows to pan. Resize the window to check clipping. Returning to the example list and switching examples should remove the image.
 
 ## Live data and charts
 
@@ -119,6 +125,14 @@ The runtime polls for input and completions about every 20 ms when idle. Missed 
 - [Canvas](Tui/Canvas.lean) draws Braille points, lines, rectangles, circles and polygons on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
 - [Explore](Tui/Explore.lean) provides the dashboard’s navigation state. `ChartNav` tracks an absolute cursor and slices a rolling window. `LogNav` tracks a filter, matching entry and scroll offset in wrapped lines. Pass the same width to navigation and rendering.
 
+### Large tables and logs
+
+Keep the component returned by `dataTable` while its rows and columns are unchanged. It builds a sorted index and inverse lookup lazily for each column and direction used. Each pair costs two arrays of row indices. Construct a new component when the data or ordering function changes.
+
+Keep `LogIndex.prepare entries query` in the model while the inputs stay the same. Call `index.view offset matchIndex` to redraw or scroll through the cached results. Rebuild the index on a new query or changed entries. [The dashboard](Demo/Training.lean) shows how to refresh it on insertion and eviction.
+
+Run `lake exe bench` to time the first render and 20 redraws with changing selection and scroll offsets over 50,000 rows. Timings include layout and cell rendering and exclude terminal IO.
+
 ## Test without a terminal
 
 `app.start size`, `app.dispatch session event`, and `app.send session msg` return a session and a command without executing effects. Import `Tui.Test` for `Tui.Test.lines session.frame`. See [Tests.lean](Tests.lean) for examples.
@@ -129,10 +143,12 @@ lake test
 python3 tests/terminal.py
 ```
 
-The optional Python standard-library test runs the built executables in a pseudo-terminal. It checks input, asynchronous results, incremental output, resize, and cleanup.
+The Lean tests include all 766 grapheme boundary cases in Unicode 17.0.0. Both the tables and the fixture are checked in. To regenerate them, run `python3 tools/unicode.py /path/to/ucd` with the [Unicode 17.0.0 data directory](https://www.unicode.org/Public/17.0.0/ucd/) including its `auxiliary` and `emoji` subdirectories. See the [Unicode license](UNICODE-LICENSE.txt).
+
+The optional Python standard-library test runs the built executables in a pseudo-terminal. It checks input, asynchronous results, incremental output, resize, graphics replies, cropped pixels and cleanup.
 
 Lean proves that rectangle splits conserve space and meet at a shared edge, style merging is associative, and replaying a diff reconstructs the destination cells for buffers with equal dimensions and cell counts. The ANSI encoder and terminal behavior are covered by tests.
 
 ## Current limits
 
-The backend uses a single full-screen POSIX session. It assumes an ANSI terminal with mouse, focus, and bracketed-paste reporting. Text clips by default. Pass an alignment and `.wrap` or `.ellipsis` to `text` to change overflow behavior. Width measurement handles common wide characters and combining accents, with incomplete support for grapheme clusters and emoji sequences.
+The backend uses a single full-screen POSIX session. It assumes an ANSI terminal with mouse, focus, and bracketed-paste reporting. Text clips by default. Pass an alignment and `.wrap` or `.ellipsis` to `text` to change overflow behavior. Terminal width is a display policy. A cluster uses the widest base character, with two columns for flag pairs and emoji presentation. Ambiguous characters use one column. Fonts and terminal emulators may disagree on the displayed width.
