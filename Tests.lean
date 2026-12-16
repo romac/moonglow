@@ -415,6 +415,20 @@ private def testLexer : IO Unit := do
   let custom := fun (s : String) => [(s, ({ fg := some Color.red } : Style))]
   check "custom highlighter" (((codeBlock "s" custom : Widget Unit).render ⟨1,1⟩).buffer.cells[0]!.style.fg == some .red)
 
+private def testMarkdown : IO Unit := do
+  let doc : Widget Unit := markdown "**a *bc de* f**"
+  let frame := doc.render ⟨4,2⟩
+  check "wrapped emphasis" (Test.lines frame == #["a bc","de f"] &&
+    frame.buffer.cells[4]!.style.bold == some true && frame.buffer.cells[4]!.style.italic == some true &&
+    frame.buffer.cells[7]!.style.italic != some true)
+  let link : Widget Unit := markdown "*see [**A**](url)*"
+  let label := (link.render ⟨11,1⟩).buffer.cells[4]!.style
+  check "nested link" (snapshot link 11 1 == #["see A (url)"] &&
+    label.fg == some .cyan && label.bold == some true && label.italic == some true)
+  check "literal code" (snapshot (markdown "`**x**`") 5 1 == #["**x**"])
+  check "wrapped Unicode" (snapshot (markdown "a**界界**") 3 2 == #["a界","界 "])
+  check "unclosed link" (snapshot (markdown "[x](a") 5 1 == #["[x](a"])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -560,6 +574,7 @@ def main (args : List String) : IO Unit := do
   testDocuments
   testImages
   testLexer
+  testMarkdown
   testGallery
   testEditors
   testForms

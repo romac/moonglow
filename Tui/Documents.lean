@@ -81,39 +81,82 @@ def codeBlock (source : String) (highlight : Option (String → Spans) := none) 
       rows := rows.push (spanLine spans)
   return vbox rows.toList
 
--- Parse paired markers on one line. Leave unmatched markers visible.
+-- Defer styling until the closing marker so an unmatched opener remains
+-- literal. Inline code is opaque, and link destinations are plain text.
 private def inlineSpans (line : String) : Spans := Id.run do
+  let mut stack : List (String × Array (String × Style)) := []
   let mut spans := #[]
   let mut rest := line.toList
-  let mut plain := ""
   while !rest.isEmpty do
     let c :: tail := rest | break
-    let n := if c == '*' && tail.head? == some '*' then 2 else 1
     rest := tail
-    if c == '*' || c == '`' then
-      let marker := List.replicate n c
-      let mut after := tail.drop (n-1)
-      let mut inner := ""
-      while !after.isEmpty && after.take n != marker do
-        let a :: more := after | break
-        inner := inner.push a
-        after := more
-      if !after.isEmpty && !inner.isEmpty then
-        if !plain.isEmpty then spans := spans.push (plain, {})
-        plain := ""
-        let style : Style := if c == '`' then { fg := some .yellow }
-          else if n == 2 then { bold := some true } else { italic := some true }
-        spans := spans.push (inner, style)
-        rest := after.drop n
+    if c == '`' then
+      let body := tail.takeWhile (· != '`')
+      let after := tail.drop body.length
+      if !after.isEmpty then
+        spans := spans.push (String.ofList body, { fg := some .yellow })
+        rest := after.drop 1
         continue
-    plain := plain.push c
-  if !plain.isEmpty then spans := spans.push (plain, {})
+    if c == ']' && tail.head? == some '(' then
+      if let ("[",parent) :: more := stack then
+        let url := (tail.drop 1).takeWhile (· != ')')
+        let after := tail.drop (url.length+1)
+        if !after.isEmpty then
+          let label := spans.map fun (s,style) => (s,style.merge {fg := some .cyan})
+          spans := (parent ++ label).push (" (" ++ String.ofList url ++ ")", {fg := some .blue})
+          rest := after.drop 1
+          stack := more
+          continue
+    if c == '*' || c == '[' then
+      let run := if c == '*' then 1+(tail.takeWhile (· == '*')).length else 0
+      if let (marker,parent) :: more := stack then
+        if (marker == "*" && (run == 1 || run >= 3)) || (marker == "**" && run >= 2) then
+          let patch : Style := if marker == "**" then { bold := some true } else { italic := some true }
+          spans := parent ++ spans.map (fun (s,style) => (s,style.merge patch))
+          rest := tail.drop (marker.length-1)
+          stack := more
+          continue
+      let marker := if run >= 2 then "**" else String.singleton c
+      stack := (marker,spans) :: stack
+      spans := #[]
+      rest := tail.drop (marker.length-1)
+      continue
+    let plain := tail.takeWhile fun x => x != '*' && x != '[' && x != ']' && x != '`'
+    spans := spans.push (String.ofList (c :: plain), {})
+    rest := tail.drop plain.length
+  for (marker,parent) in stack do
+    spans := parent.push (marker,{}) ++ spans
   return spans.toList
 
-/-- Line-oriented Markdown subset with headings, bullets, emphasis and
-backtick code. Unlabelled and Lean fences use the Lean highlighter. -/
-def markdown (source : String) : Widget Msg := Id.run do
+-- Wrap at word boundaries without treating style transitions as spaces.
+-- Each cluster inherits the style of its first scalar, even across a span.
+private def wrapSpans (parts : Spans) (width : Nat) : List Spans := Id.run do
+  let source := String.join (parts.map Prod.fst)
+  if textWidth source <= width then return [parts]
+  let styles := parts.toArray.flatMap fun (s,style) => Array.replicate s.length style
+  let chars := source.toList.toArray
+  let mut pos := 0
   let mut rows := #[]
+  for line in wrapLines source width do
+    let mut spans := #[]
+    let mut style : Style := {}
+    let mut run := ""
+    for (g,_) in glyphs line do
+      while pos < chars.size && chars[pos]? != g.toList.head? do pos := pos+1
+      let next := styles.getD pos {}
+      if style != next && !run.isEmpty then
+        spans := spans.push (run,style)
+        run := ""
+      run := run ++ g
+      style := next
+      pos := pos + g.length
+    rows := rows.push (spans.push (run,style)).toList
+  return rows.toList
+
+/-- Headings, bullets, nested emphasis, inline code, links and fences.
+Prose reflows to its allocation. Fenced code retains its line structure. -/
+def markdown (source : String) : Widget Msg := Id.run do
+  let mut rows : Array (Bool × Spans) := #[]
   let mut fence := none
   let mut state : LexState := {}
   for line in source.splitOn "\n" do
@@ -124,16 +167,24 @@ def markdown (source : String) : Widget Msg := Id.run do
       if lang == "" || lang == "lean" then
         let (spans,next) := lexLean state line
         state := next
-        rows := rows.push (spanLine spans)
-      else rows := rows.push ((text line).foreground .yellow)
+        rows := rows.push (false,spans)
+      else rows := rows.push (false,[(line,{fg := some .yellow})])
     else
       let hashes := (line.toList.takeWhile (· == '#')).length
       if hashes > 0 && hashes <= 6 && (line.drop hashes).startsWith " " then
-        rows := rows.push ((spanLine (inlineSpans (line.drop (hashes+1)).toString)).bold.foreground .cyan)
+        let heading : Style := { bold := some true, fg := some .cyan }
+        let spans := inlineSpans (line.drop (hashes+1)).toString
+        rows := rows.push (true,spans.map fun (s,style) => (s,heading.merge style))
       else
         let s := if line.startsWith "- " || line.startsWith "* " then "• " ++ (line.drop 2).toString else line
-        rows := rows.push (spanLine (inlineSpans s))
-  return vbox rows.toList
+        rows := rows.push (true,inlineSpans s)
+  let natural := rows.foldl (fun w row => max w (textWidth (String.join (row.2.map Prod.fst)))) 0
+  return {
+    preferred := ⟨natural,rows.size⟩
+    draw := fun area style frame =>
+      let lines := rows.toList.flatMap fun (prose,parts) =>
+        if prose then wrapSpans parts area.width else [parts]
+      (vbox (lines.map spanLine)).draw area style frame }
 
 inductive DiffLine where
   | context (line : String)

@@ -267,7 +267,7 @@ def examples : Array Example := #[
   showcase "Box plot" (fun _ =>
     boxPlot #[1, 3, 4, 5, 5, 6, 9]),
   showcase "Markdown" (fun _ =>
-    markdown "# Run report\n- **Loss** improved\n- *Next* run `eval`\n```lean\ndef steps := 42\n```"),
+    markdown "# Run report\n- **Loss *improved***\n- [Run report](runs/42) and `eval`\n```lean\ndef steps := 42\n```"),
   showcase "Code" (fun _ =>
     codeBlock "/- Run settings\n   /- draft -/\n-/\ndef steps := 42\ndef name := \"demo\""),
   showcase "Diff" (fun _ =>
