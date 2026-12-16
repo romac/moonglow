@@ -17,7 +17,11 @@ def overlay (base front : Widget Msg) : Widget Msg :=
         buf := buf.write { r with y } blank style
       let cursor := back.cursor.filter fun (x,y) => !r.contains x y
       let barriers := back.barriers.push (r, back.targets.size)
-      return front.draw r style { back with buffer := buf, cursor, barriers } }
+      -- Keep the underlying block rendering wherever an image is occluded.
+      let images := back.images.filter fun p =>
+        let a := p.area
+        a.x+a.width <= r.x || a.y+a.height <= r.y || r.x+r.width <= a.x || r.y+r.height <= a.y
+      return front.draw r style { back with buffer := buf, cursor, barriers, images } }
 
 /-- Use at the root. The background stays visible but only the dialog
 participates in event routing. Escape sends the dismissal message. -/

@@ -34,6 +34,7 @@ def update (m : Model) : Msg → Model × Cmd Msg
       catch e => return .failed e.toString)
   | .files files => ({ m with files := some files, loading := false }, .none)
   | .failed reason => ({ m with loading := false, note := reason }, .none)
+  | .kitty kitty => ({ m with kitty }, .none)
   | .tick => ({ m with tick := m.tick+1, notice := m.notice.advance 100 }, .none)
   | .quit => (m, .quit)
 
@@ -50,6 +51,7 @@ private def hint (name : String) : String :=
   | "Tabs" => "Click or use ← →"
   | "Menu" => "→ open   ← back   Enter select"
   | "Files" => "Enter browse or show selected path"
+  | "Image" => "Space toggles Kitty graphics on compatible terminals"
   | "Form" => "Type a count   ←→ adjust   Enter submit"
   | "Editors" => "Tab to edit   Shift+←/→ select"
   | "Dialog" => "Enter open   Esc dismiss"

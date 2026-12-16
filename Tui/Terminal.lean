@@ -1,4 +1,5 @@
 import Tui.Buffer
+import Tui.Raster
 import Tui.Event
 
 namespace Tui.Terminal
@@ -70,11 +71,20 @@ def encode (old : Option Buffer) (next : Buffer) : String := Id.run do
   if style != {} then result := result ++ "\x1b[0m"
   return result
 
-def paint (old : Option Buffer) (next : Buffer) (cursor : Option (Nat × Nat) := none) : IO Unit :=
+def paint (old : Option Buffer) (next : Buffer) (cursor : Option (Nat × Nat) := none)
+    (oldImages images : Array Placement := #[]) : IO Unit := do
+  let changed := oldImages != images || old.map (·.size) != some next.size
+  let mut graphics := ""
+  if changed then
+    for p in images, i in [:images.size] do
+      graphics := graphics ++ Kitty.transmit (i+1) p
   let suffix := match cursor with
     | some (x, y) => s!"\x1b[{y+1};{x+1}H\x1b[?25h"
     | none => ""
-  output ("\x1b[?25l" ++ encode old next ++ suffix)
+  let clear := if changed then Kitty.clear oldImages.size else ""
+  output ("\x1b[?25l" ++ clear ++ encode old next ++ graphics ++ suffix)
+
+def clearImages (count : Nat) : IO Unit := output (Kitty.clear count)
 
 inductive Poll where
   | idle | closed | event (e : Event)

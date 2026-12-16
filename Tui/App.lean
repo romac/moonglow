@@ -116,6 +116,7 @@ are dispatched against the displayed hit map and painted immediately. -/
 def run : IO Unit := Terminal.withScreen do
   let mut (session, initial) := app.start (← Terminal.size)
   let mut previous := none
+  let images ← IO.mkRef #[]
   let mut dirty := false
   let mut paintNow := true
   let mut nextPaint := 0
@@ -156,7 +157,8 @@ def run : IO Unit := Terminal.withScreen do
         paintNow := true
       if paintNow || (dirty && now >= nextPaint) then
         if dirty then session := app.redraw session size
-        Terminal.paint previous session.frame.buffer session.frame.cursor
+        Terminal.paint previous session.frame.buffer session.frame.cursor (← images.get) session.frame.images
+        images.set session.frame.images
         previous := some session.frame.buffer
         dirty := false
         paintNow := false
@@ -172,6 +174,7 @@ def run : IO Unit := Terminal.withScreen do
   finally
     (← scheduler.get).stop
     for task in ← tasks.get do IO.cancel task
+    Terminal.clearImages (← images.get).size
 
 end App
 end Tui

@@ -11,3 +11,4 @@ import Tui.Explore
 import Tui.Feedback
 import Tui.Collections
 import Tui.Documents
+import Tui.Image

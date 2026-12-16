@@ -1,4 +1,5 @@
 import Tui.Buffer
+import Tui.Raster
 import Tui.Event
 
 namespace Tui
@@ -27,6 +28,7 @@ structure Theme where
 
 structure Frame (Msg : Type) where
   buffer : Buffer
+  images : Array Placement := #[]
   focus : Nat := 0
   theme : Theme := {}
   active : Bool := true

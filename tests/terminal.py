@@ -107,4 +107,13 @@ with terminal("gallery") as (expect, fd, proc):
     expect(b"requested", b"rt\r")
     expect(b"\x1b[?1049l", b"\x1b")
 
+with terminal("gallery") as (expect, fd, proc):
+    expect(b"listView")
+    # Image is immediately before the final Form example.
+    assert b"\x1b_G" not in expect(b"Kitty graphics", b"\x1b[F\x1b[A")
+    chunks = expect(b"\x1b_Gq=2,m=0;", b"\t ")
+    assert b"\x1b_Ga=T,I=1,C=1,f=24,s=64,v=32" in chunks
+    assert b"q=2,m=1;" in chunks
+    assert b"\x1b_Ga=d,d=N,I=1,q=2" in expect(b"\x1b[?1049l", b"\x1b")
+
 print("Terminal input, gallery, dashboard, resize, commands, and restoration passed.")

@@ -378,6 +378,20 @@ private def testDocuments : IO Unit := do
   check "unified diff" ((snapshot (diffView edits) 3 2) == #["- a", "+ b"])
   check "parallel diff" ((snapshot (diffView edits .sideBySide) 9 1) == #["- a │ + b"])
 
+private def testImages : IO Unit := do
+  let rgb : Raster := ⟨1,2,#[(255,0,0),(0,0,255)]⟩
+  let portable : Widget Unit := image rgb
+  let frame := portable.render ⟨1,1⟩
+  let cell := frame.buffer.cells[0]!
+  check "two RGB samples per cell" (frame.images.isEmpty && cell.symbol == "▀" &&
+    cell.style.fg == some (.rgb 255 0 0) && cell.style.bg == some (.rgb 0 0 255))
+  let native : Widget Unit := image rgb .kitty
+  let rendered := native.render ⟨1,1⟩
+  let some p := rendered.images[0]? | throw (IO.userError "placement")
+  check "base64 RGB" ((Kitty.transmit 1 p).endsWith "m=0;/wAAAAD/\x1b\\")
+  check "overlay occludes image" (((overlay native (text "x")).render ⟨2,2⟩).images.isEmpty)
+  check "invalid pixel count" ((image { rgb with width := 2 } .kitty : Widget Unit).render ⟨2,2⟩).images.isEmpty
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -512,6 +526,7 @@ def main (args : List String) : IO Unit := do
   testCollections
   testPlots
   testDocuments
+  testImages
   testGallery
   testEditors
   testForms

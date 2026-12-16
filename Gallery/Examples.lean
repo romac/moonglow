@@ -31,6 +31,7 @@ structure Model where
   expanded : Option Nat := some 0
   files : Option FilePicker := none
   loading : Bool := false
+  kitty : Bool := false
   note : String := ""
 
 inductive Msg where
@@ -62,6 +63,7 @@ inductive Msg where
   | browse (path : System.FilePath)
   | files (s : FilePicker)
   | failed (reason : String)
+  | kitty (active : Bool)
   | tick | quit
 
 abbrev View := Widget Msg
@@ -267,6 +269,12 @@ def examples : Array Example := #[
     let edits := [DiffLine.context "train",
       .change "steps 10" "steps 20", .add "save"]
     vbox [diffView edits, separator, diffView edits .sideBySide]),
+  showcase "Image" (fun m =>
+    let pixels := (Array.range (64*32)).map fun i =>
+      ((i%64*4).toUInt8, (i/64*8).toUInt8, 180)
+    let mode := if m.kitty then Graphics.kitty else .blocks
+    vbox [(checkbox "Kitty graphics" Msg.kitty).widget `graphics m.kitty,
+      (image ⟨64,32,pixels⟩ mode).fill]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then
