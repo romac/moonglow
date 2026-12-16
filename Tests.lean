@@ -271,7 +271,14 @@ private def testTheme : IO Unit := do
 
 private def testClusters : IO Unit := do
   let field := textInput id
-  for g in ["é", "👩🏽‍💻", "🇨🇭", "❤️"] do
+  for record in (← IO.FS.lines "tests/graphemes.txt") do
+    let groups := (record.splitOn " ").map fun group =>
+      String.ofList ((group.splitOn ",").map fun n => Char.ofNat n.toNat!)
+    check s!"grapheme boundaries {record}"
+      ((glyphs (String.join groups)).toList.map Prod.fst == groups)
+  check "cluster widths" (textWidth "क्ष" == 1 && textWidth "각" == 2 &&
+    textWidth "שָׁ" == 1 && textWidth "กำ" == 1 && textWidth "a‍b" == 2)
+  for g in ["é", "👩🏽‍💻", "🇨🇭", "❤️", "क्ष", "각", "شَّ", "ক্ক"] do
     let s := TextInput.State.ofString g
     check "cluster delete" (field.update s ⟨5,1⟩ (.key .backspace) == .emit {})
     check "cluster arrow" (field.update s ⟨5,1⟩ (.key .left) == .emit { s with caret := 0 })

@@ -1,3 +1,4 @@
+import Tui.Unicode
 import Tui.Layout
 
 namespace Tui
@@ -41,46 +42,6 @@ structure Buffer where
 
 def Buffer.blank (s : Size) : Buffer :=
   ⟨s, Array.replicate (s.width * s.height) {}⟩
-
-/-- Common terminal widths. Ambiguous characters use one column. -/
-def charWidth (c : Char) : Nat :=
-  let n := c.toNat
-  if n < 32 || (127 <= n && n < 160) || (0x300 <= n && n <= 0x36f) ||
-      (0xfe00 <= n && n <= 0xfe0f) then 0
-  else if (0x1100 <= n && n <= 0x115f) || (0x2e80 <= n && n <= 0xa4cf) ||
-      (0xac00 <= n && n <= 0xd7a3) || (0xf900 <= n && n <= 0xfaff) ||
-      (0xff01 <= n && n <= 0xff60) || (0x1f300 <= n && n <= 0x1faff) ||
-      (0x20000 <= n && n <= 0x3fffd) then 2
-  else 1
-
-/-- Common terminal clusters, including accents, paired regional indicators,
-emoji modifiers and joiner sequences. Controls always form their own group. -/
-def glyphs (s : String) : Array (String × Nat) := Id.run do
-  let mut result := #[]
-  let mut group := ""
-  let mut width := 0
-  let mut join := false
-  let mut regional := false
-  for c in s do
-    let n := c.toNat
-    let control := n < 32 || (127 <= n && n < 160)
-    let flag := 0x1f1e6 <= n && n <= 0x1f1ff
-    let extend := charWidth c == 0 || n == 0x200d || (0x1f3fb <= n && n <= 0x1f3ff) ||
-      (0x1ab0 <= n && n <= 0x1aff) || (0x20d0 <= n && n <= 0x20ff)
-    if control || !(extend || join || (regional && flag)) then
-      if !group.isEmpty then result := result.push (group,width)
-      group := ""
-      width := 0
-    if control then
-      result := result.push (String.singleton c, 0)
-    else
-      group := group.push c
-      if !extend then width := max width (charWidth c)
-      if (flag && regional) || (width > 0 && (n == 0xfe0f || n == 0x20e3)) then width := 2
-    join := n == 0x200d && width > 0
-    regional := flag && !regional
-  if !group.isEmpty then result := result.push (group,width)
-  return result
 
 def textWidth (s : String) : Nat :=
   if s.length == s.utf8ByteSize then s.foldl (fun w c => w + charWidth c) 0

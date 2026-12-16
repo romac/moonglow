@@ -69,11 +69,11 @@ def commandPalette (commands : Array (String × Msg)) (change : Palette.State �
   let prompt := fun (s : Palette.State) (width : Nat) => Id.run do
     let mut value := ""
     let mut used := 3
-    for c in s.query.toList.reverse do
-      used := used + charWidth c
+    for (g,w) in (glyphs s.query).reverse do
+      used := used + w
       if used > width then break
-      value := value.push c
-    return "> " ++ String.ofList value.toList.reverse
+      value := g ++ value
+    return "> " ++ value
   { init := {}
     preferred := ⟨40, min 10 (commands.size+1)⟩
     cursor := fun s size => some (textWidth (prompt s size.width), 0)
@@ -90,7 +90,9 @@ def commandPalette (commands : Array (String × Msg)) (change : Palette.State �
       match event with
       | .key (.char c) => return edit (s.query.push c)
       | .paste value => return edit (s.query ++ value.replace "\n" " ")
-      | .key .backspace => return edit (s.query.dropEnd 1).toString
+      | .key .backspace =>
+        let n := ((glyphs s.query).back?.map (·.1.length)).getD 0
+        return edit (s.query.dropEnd n).toString
       | .key .enter =>
         let some (_, msg) := found[list.selected]? | return .consume
         return .emit msg
