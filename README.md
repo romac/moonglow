@@ -90,6 +90,24 @@ Use `textInput change` and `textArea change` with `TextInput.State`. Initialize 
 - `slider` accepts a natural number from zero to its maximum. Use Left and Right or click the track. `numberInput` accepts an empty draft or digits up to its maximum, with Up and Down to step.
 - `form fields validation label` takes an `Except String Msg` computed from the model. An error displays a reason. A valid result adds a button that sends the supplied message. The gallery’s Form example combines these controls.
 
+### Navigation and data
+
+- [Collections](Tui/Collections.lean) provides `menu`, `breadcrumbs`, `accordion`, `paginator` and `filePicker`. Use → or Enter to open a submenu and ← or Escape to return. Page and path indices start at zero.
+- In the Files example, activate **Browse current directory** to list entries. Press Enter on a directory to navigate or on a file to display its path. The gallery runs `FilePicker.read` in a command and reports IO errors. Selecting a file never reads its contents.
+- [Data](Tui/Data.lean) provides `tabBar` and `dataTable`. Tab strips keep the selected tab in view. Use ← and → or click a tab. In a table, use the arrows to select a cell, Enter or a header click to sort, and `+` or `-` to adjust column width. `Table.State.row` indexes the original data even after sorting. Set `Column.less` for numeric ordering.
+
+### Layout and feedback
+
+Use `.themed` to scope normal, focused, selected and disabled styles to a subtree. Use `.disabled` to exclude controls from focus traversal and pointer input. `spacer` distributes free space, `separator` draws a divider, and `wrap` flows children onto new rows. For explicit column and row constraints, use `trackGrid` with zero-based `GridCell` positions and spans. Pass a `Panel` to `.panel` to choose the border, alignment and footer.
+
+[Feedback](Tui/Feedback.lean) includes persistent alerts, timed toasts, focus hints, skeletons and key-value rows. Call `Toast.advance` with elapsed milliseconds from a timer. Wrap a control in `tooltip` to reserve a hint line, or place `keyHints` after the controls it describes to show shortcuts for the focused name.
+
+### Documents and images
+
+[Documents](Tui/Documents.lean) renders a line-oriented Markdown subset with headings, bullets, bold, italics, inline code and fenced code. `codeBlock` accepts a line highlighter and defaults to simple Lean syntax. Supply aligned `DiffLine` edits to `diffView` and choose `.unified` or `.sideBySide`. Use a scroll view for long documents.
+
+[Image](Tui/Image.lean) takes a `Raster` of RGB triples in row-major order and stretches it to the allocated cells. By default each cell displays two samples using a half-block. On a compatible terminal, select Image in the gallery and toggle **Kitty graphics** to try the [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Snapshots, scroll views and images covered by overlays use the cell rendering.
+
 ## Live data and charts
 
 `App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.
@@ -97,8 +115,9 @@ Use `textInput change` and `textArea change` with `TextInput.State`. Initialize 
 The runtime polls for input and completions about every 20 ms when idle. Missed timer ticks coalesce. Set `frameIntervalMs` to limit repaints from background updates while keeping input and resize responsive. For high-rate data, return a batch of samples per stream message.
 
 - [Controls](Tui/Controls.lean) provides panels, responsive grids, rich text, badges, gauges, progress bars, tabs, status bars, row viewports, log views and tables with widget cells.
-- [Charts](Tui/Chart.lean) includes line charts, sparklines, histograms and heatmaps. Line charts assume equally spaced samples. Use non-finite values for gaps. A `Plot` configures axes, labels, ranges, reference lines, legends and the cursor index.
-- [Canvas](Tui/Canvas.lean) draws Braille points and lines on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
+- [Charts](Tui/Chart.lean) includes line charts, sparklines, histograms, heatmaps, categorical bars, scatter plots and box plots. Box plot whiskers show the finite minimum and maximum. Line charts assume equally spaced samples. Use non-finite values for gaps. A `Plot` configures axes, labels, ranges, reference lines, tick count, grid lines, horizontal bands, legends and the cursor index.
+- [Canvas](Tui/Canvas.lean) draws Braille points, lines, rectangles, circles and polygons on a 2×4 dot grid per cell. Where colors overlap in one cell, the last drawn color wins.
+- [Explore](Tui/Explore.lean) provides the dashboard’s navigation state. `ChartNav` tracks an absolute cursor and slices a rolling window. `LogNav` tracks a filter, matching entry and scroll offset in wrapped lines. Pass the same width to navigation and rendering.
 
 ## Test without a terminal
 
