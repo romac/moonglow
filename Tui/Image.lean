@@ -3,11 +3,11 @@ import Tui.Widget
 namespace Tui
 
 inductive Graphics where
-  | blocks | kitty
+  | blocks | auto | kitty
   deriving BEq
 
 /-- Stretch to the allocation. Always paint a two-sample cell fallback
-for snapshots, cropped views and overlays that cover part of the image. -/
+for snapshots and overlays. Auto waits for a positive terminal reply. -/
 def image (raster : Raster) (mode := Graphics.blocks) : Widget Msg :=
   { preferred := ⟨raster.width, (raster.height+1)/2⟩
     draw := fun area _ frame => Id.run do
@@ -22,7 +22,8 @@ def image (raster : Raster) (mode := Graphics.blocks) : Widget Msg :=
             Color.rgb r g b
           let cell := { area with x := area.x+x, y := area.y+y, width := 1 }
           b := b.write cell "▀" { fg := some (sample 0), bg := some (sample 1) }
-      let images := if mode == .kitty then frame.images.push ⟨area,raster⟩ else frame.images
+      let images := if mode == .blocks then frame.images
+        else frame.images.push { area, raster, detect := mode == .auto }
       return { frame with buffer := b, images } }
 
 end Tui

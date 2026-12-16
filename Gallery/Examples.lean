@@ -32,6 +32,8 @@ structure Model where
   files : Option FilePicker := none
   loading : Bool := false
   kitty : Bool := false
+  nativeSize : Bool := false
+  imageOffset : Scroll := {}
   query : TextInput.State := {}
   note : String := ""
 
@@ -65,6 +67,8 @@ inductive Msg where
   | files (s : FilePicker)
   | failed (reason : String)
   | kitty (active : Bool)
+  | nativeSize (active : Bool)
+  | imageOffset (s : Scroll)
   | filter (query : TextInput.State)
   | tick | quit
 
@@ -276,9 +280,14 @@ def examples : Array Example := #[
   showcase "Image" (fun m =>
     let pixels := (Array.range (64*32)).map fun i =>
       ((i%64*4).toUInt8, (i/64*8).toUInt8, 180)
-    let mode := if m.kitty then Graphics.kitty else .blocks
+    let mode := if m.kitty then Graphics.auto else .blocks
+    let pic := image ⟨64,32,pixels⟩ mode
+    let visible := if m.nativeSize then
+      scrollView `pixels m.imageOffset Msg.imageOffset pic
+      else pic
     vbox [(checkbox "Kitty graphics" Msg.kitty).widget `graphics m.kitty,
-      (image ⟨64,32,pixels⟩ mode).fill]),
+      (checkbox "Scroll at native size" Msg.nativeSize).widget `nativeSize m.nativeSize,
+      visible.fill]),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

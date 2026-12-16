@@ -87,8 +87,29 @@ def paint (old : Option Buffer) (next : Buffer) (cursor : Option (Nat × Nat) :=
 def clearImages (count : Nat) : IO Unit := output (Kitty.clear count)
 
 inductive Poll where
-  | idle | closed | event (e : Event)
+  | idle | closed | event (e : Event) | kittySupported
   deriving Inhabited
+
+-- Query a dummy pixel once per session. No timeout or negative reply
+-- needs to block rendering because the cell image is already visible.
+private def probeId := 731991
+
+def requestGraphics : IO Unit :=
+  output s!"\x1b_Gi={probeId},s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c"
+
+private def graphicsReply : IO Poll := do
+  let mut body := ""
+  let deadline := (← IO.monoMsNow) + 100
+  for _ in [:4096] do
+    if (← IO.monoMsNow) > deadline then break
+    let b ← readByte 30
+    if b == 257 then return .closed
+    if b == 256 then break
+    if b == 27 then
+      if (← readByte 30) == 92 && body == s!"Gi={probeId};OK" then return .kittySupported
+      break
+    body := body.push (Char.ofNat b.toNat)
+  return .idle
 
 private def readPaste : IO Poll := do
   let mut bytes := ByteArray.empty
@@ -107,6 +128,7 @@ private def escapeSequence : IO Poll := do
   let first ← readByte 30
   if first == 257 then return .closed
   if first == 256 then return .event (.key .escape)
+  if first == 95 then return ← graphicsReply
   if first != 91 && first != 79 then return .idle
   let mut s := ""
   for _ in [:32] do

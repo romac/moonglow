@@ -15,7 +15,22 @@ def Raster.valid (r : Raster) : Bool :=
 structure Placement where
   area : Rect
   raster : Raster
+  detect : Bool := false
   deriving BEq
+
+/-- Translate the visible cell rectangle back to the covered source
+pixels, rounding outwards for non-integral scale factors. -/
+def Placement.crop (p : Placement) (x y : Nat) (dest : Rect) : Placement := Id.run do
+  if p.area.toSize == dest.toSize then return { p with area := dest }
+  let img := p.raster
+  let left := x*img.width/p.area.width
+  let top := y*img.height/p.area.height
+  let right := min img.width (((x+dest.width)*img.width+p.area.width-1)/p.area.width)
+  let bottom := min img.height (((y+dest.height)*img.height+p.area.height-1)/p.area.height)
+  let mut pixels := #[]
+  for j in [top:bottom] do
+    pixels := pixels ++ img.pixels.extract (j*img.width+left) (j*img.width+right)
+  return { p with area := dest, raster := ⟨right-left,bottom-top,pixels⟩ }
 
 namespace Kitty
 

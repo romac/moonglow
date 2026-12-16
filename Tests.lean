@@ -402,6 +402,12 @@ private def testImages : IO Unit := do
   let some p := rendered.images[0]? | throw (IO.userError "placement")
   check "base64 RGB" ((Kitty.transmit 1 p).endsWith "m=0;/wAAAAD/\x1b\\")
   check "overlay occludes image" (((overlay native (text "x")).render ⟨2,2⟩).images.isEmpty)
+  let strip : Raster := ⟨3,4,(Array.range 12).map fun n => (n.toUInt8,0,0)⟩
+  let scroll := scrollView `pixels ⟨1,1⟩ (fun _ => ()) (image strip .auto)
+  let clipped := ((hbox [text " ",scroll.fill]).render ⟨3,1⟩).images
+  let some view := clipped[0]? | throw (IO.userError "cropped placement")
+  check "native crop and translation" (view.detect && view.area.x == 1 &&
+    view.area.toSize == ⟨2,1⟩ && view.raster.pixels.map Prod.fst == #[7,8,10,11])
   check "invalid pixel count" ((image { rgb with width := 2 } .kitty : Widget Unit).render ⟨2,2⟩).images.isEmpty
 
 private def testLexer : IO Unit := do

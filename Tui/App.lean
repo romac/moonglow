@@ -117,6 +117,8 @@ def run : IO Unit := Terminal.withScreen do
   let mut (session, initial) := app.start (← Terminal.size)
   let mut previous := none
   let images ← IO.mkRef #[]
+  let mut probed := false
+  let mut supported := false
   let mut dirty := false
   let mut paintNow := true
   let mut nextPaint := 0
@@ -157,8 +159,13 @@ def run : IO Unit := Terminal.withScreen do
         paintNow := true
       if paintNow || (dirty && now >= nextPaint) then
         if dirty then session := app.redraw session size
-        Terminal.paint previous session.frame.buffer session.frame.cursor (← images.get) session.frame.images
-        images.set session.frame.images
+        let requested := session.frame.images
+        let visible := if supported then requested else requested.filter (!·.detect)
+        Terminal.paint previous session.frame.buffer session.frame.cursor (← images.get) visible
+        images.set visible
+        if !probed && requested.any (·.detect) then
+          probed := true
+          Terminal.requestGraphics
         previous := some session.frame.buffer
         dirty := false
         paintNow := false
@@ -166,6 +173,10 @@ def run : IO Unit := Terminal.withScreen do
       match ← Terminal.poll 20 with
       | .closed => return
       | .idle => continue
+      | .kittySupported =>
+        if probed && !supported then
+          supported := true
+          paintNow := true
       | .event event =>
         let (updated, cmd) := app.dispatch session event
         if ← execute cmd then return

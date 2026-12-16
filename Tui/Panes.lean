@@ -64,7 +64,11 @@ private def crop (content : Widget Msg) (offset : Scroll) : Widget Msg :=
           if cell.symbol.isEmpty then continue
           let r := { area with x := area.x+x, y := area.y+y, width := area.width-x }
           b := b.write r cell.symbol cell.style
-      return { frame with buffer := b, targets, barriers, cursor } }
+      let mut images := frame.images
+      for p in src.images do
+        if let some dest := translate window area p.area then
+          images := images.push (p.crop (window.x-p.area.x) (window.y-p.area.y) dest)
+      return { frame with buffer := b, targets, barriers, cursor, images } }
 
 /-- The content's preferred size is the virtual canvas. For large sequences
 of single-line rows use viewport, which only draws visible rows. -/

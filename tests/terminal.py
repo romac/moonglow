@@ -1,6 +1,8 @@
 """Run after lake build && lake test. Uses only the Python standard library."""
 
+import base64
 import fcntl
+import re
 import os
 import pty
 import select
@@ -111,9 +113,37 @@ with terminal("gallery") as (expect, fd, proc):
     expect(b"listView")
     # Image is immediately before the final Form example.
     assert b"\x1b_G" not in expect(b"Kitty graphics", b"\x1b[F\x1b[A")
-    chunks = expect(b"\x1b_Gq=2,m=0;", b"\t ")
+    probe = expect(b"\x1b_Gi=731991,s=1,v=1,a=q", b"\t ")
+    assert b"\x1b_Ga=T" not in probe
+    chunks = expect(b"\x1b_Gq=2,m=0;", b"\x1b_Gi=731991;OK\x1b\\\x1b[?1;2c")
     assert b"\x1b_Ga=T,I=1,C=1,f=24,s=64,v=32" in chunks
     assert b"q=2,m=1;" in chunks
+    assert b"\x1b[5;21H\x1b_Ga=T" in chunks
+    # The native-size view clips the gradient. The first sample moves
+    # from (0,0) to (1,2) when panning one cell along each axis.
+    def cropped(keys, first):
+        data = expect(b"\x1b\\", keys)
+        while b"q=2,m=0;" not in data or not data.endswith(b"\x1b\\"):
+            data += expect(b"\x1b\\")
+        assert data.index(b"\x1b_Ga=d") < data.index(b"\x1b_Ga=T")
+        header = re.search(rb"s=(\d+),v=(\d+),c=(\d+),r=(\d+),q=2,m=0;", data)
+        width, height, cols, rows = map(int, header.groups())
+        assert width == cols < 64 and height == 2 * rows < 32
+        pixels = base64.b64decode(data[header.end():-2], validate=True)
+        assert len(pixels) == width * height * 3 and pixels[:3] == first
+
+    cropped(b"\t ", bytes([0, 0, 180]))
+    cropped(b"\t\x1b[C", bytes([4, 0, 180]))
+    cropped(b"\x1b[B", bytes([4, 16, 180]))
     assert b"\x1b_Ga=d,d=N,I=1,q=2" in expect(b"\x1b[?1049l", b"\x1b")
+
+with terminal("gallery") as (expect, fd, proc):
+    expect(b"listView")
+    expect(b"Kitty graphics", b"\x1b[F\x1b[A")
+    expect(b"\x1b_Gi=731991", b"\t ")
+    # Unrelated successes, errors and device attributes must not become keys.
+    reply = b"\x1b_Gi=5;OK\x1b\\\x1b_Gi=731991;EINVAL:unsupported\x1b\\\x1b[?1;2c"
+    data = expect(b"\x1b[?1049l", reply + b"\x1b")
+    assert b"\x1b_Ga=T" not in data and b"\x1b_Ga=d" not in data
 
 print("Terminal input, gallery, dashboard, resize, commands, and restoration passed.")
