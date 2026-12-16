@@ -25,6 +25,12 @@ structure Model where
   table : Table.State := {}
   tab : Nat := 0
   notice : Toast := { message := "", remaining := 0 }
+  actions : Menu.State := {}
+  depth : Nat := 2
+  index : Nat := 0
+  expanded : Option Nat := some 0
+  files : Option FilePicker := none
+  loading : Bool := false
   note : String := ""
 
 inductive Msg where
@@ -49,6 +55,13 @@ inductive Msg where
   | table (s : Table.State)
   | tab (index : Nat)
   | notify
+  | actions (s : Menu.State)
+  | depth (i : Nat)
+  | index (i : Nat)
+  | expand (i : Option Nat)
+  | browse (path : System.FilePath)
+  | files (s : FilePicker)
+  | failed (reason : String)
   | tick | quit
 
 abbrev View := Widget Msg
@@ -213,6 +226,28 @@ def examples : Array Example := #[
     vbox [
       keyValue [("Name","Cedar"), ("Status","Loading")],
       (skeleton m.tick).fill]),
+  showcase "Menu" (fun m =>
+    let actions := [MenuItem.group "Runs" [
+      .action "Resume" (Msg.note "Resumed"),
+      .action "Stop" (.note "Stopped")],
+      .action "Help" (.note "Select Runs to see commands")]
+    (menu actions Msg.actions).widget `actions m.actions),
+  showcase "Breadcrumbs" (fun m =>
+    let path := ["Runs", "Experiment 1", "Logs"]
+    vbox [breadcrumbs (path.take (m.depth+1)) Msg.depth,
+      button "Show full path" (.depth 2)]),
+  showcase "Paginator" (fun m =>
+    vbox [text s!"Run {m.index+1}",
+      paginator m.index 5 Msg.index]),
+  showcase "Accordion" (fun m =>
+    accordion [("Run", text "Step 249"),
+      ("Metrics", text "Loss 0.48")] m.expanded Msg.expand),
+  showcase "Files" (fun m =>
+    if m.loading then text "Loading…"
+    else match m.files with
+    | none => button "Browse current directory" (.browse ".")
+    | some files => filePicker `files files Msg.files Msg.browse
+        (fun path => .note path.toString)),
   showcase "Form" (fun m =>
     let n := m.count.value.toNat?.getD 0
     let valid := if n > 0 then

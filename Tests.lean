@@ -333,6 +333,22 @@ private def testFeedback : IO Unit := do
   check "hide hint on blur" (!(Test.lines (hints.render ⟨10,4⟩ 1))[1]!.contains "Help")
   check "metadata" (snapshot (keyValue [("A","one"),("BB","two")]) 7 2 == #["A   one","BB  two"])
 
+private def testCollections : IO Unit := do
+  let actions := menu [.group "Run" [.action "Pause" none]] some
+  let size := Size.mk 12 3
+  let .emit (some nested) := actions.update {} size (.key .right)
+    | throw <| IO.userError "submenu"
+  check "menu activation" ((actions.update nested size (.key .enter)) matches .emit none)
+  let .emit (some parent) := actions.update nested size (.key .left)
+    | throw <| IO.userError "parent menu"
+  check "menu returns to original selection" (parent == {})
+  check "empty page" ((snapshot (paginator 1 0 (fun _ => ())) 20 1)[0]!.contains "0 / 0")
+  let pane := accordion [("Top", text "expanded")] (some 0) (fun _ => ())
+  check "expanded section" ((snapshot pane 14 2)[1]!.contains "expanded")
+  let files ← FilePicker.read "Tui"
+  check "directory and file entries" (files.entries[0]?.map Prod.snd == some true &&
+    files.entries.any fun (path,dir) => !dir && path.fileName == some "Collections.lean")
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -464,6 +480,7 @@ def main (args : List String) : IO Unit := do
   testExplore
   testPlotOptions
   testFeedback
+  testCollections
   testGallery
   testEditors
   testForms

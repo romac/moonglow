@@ -9,3 +9,4 @@ import Tui.Forms
 import Tui.Data
 import Tui.Explore
 import Tui.Feedback
+import Tui.Collections

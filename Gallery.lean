@@ -25,6 +25,15 @@ def update (m : Model) : Msg → Model × Cmd Msg
   | .table table => ({ m with table }, .none)
   | .tab tab => ({ m with tab }, .none)
   | .notify => ({ m with notice := { message := "Saved", level := .success, remaining := 1800 } }, .none)
+  | .actions actions => ({ m with actions }, .none)
+  | .depth depth => ({ m with depth }, .none)
+  | .index index => ({ m with index }, .none)
+  | .expand expanded => ({ m with expanded }, .none)
+  | .browse path => ({ m with loading := true, note := "" }, .perform do
+      try return .files (← FilePicker.read path)
+      catch e => return .failed e.toString)
+  | .files files => ({ m with files := some files, loading := false }, .none)
+  | .failed reason => ({ m with loading := false, note := reason }, .none)
   | .tick => ({ m with tick := m.tick+1, notice := m.notice.advance 100 }, .none)
   | .quit => (m, .quit)
 
@@ -39,6 +48,8 @@ private def hint (name : String) : String :=
   | "Choices" => "Enter opens or accepts   Space toggles"
   | "Data table" => "Arrows select   Enter sort   +/- width"
   | "Tabs" => "Click or use ← →"
+  | "Menu" => "→ open   ← back   Enter select"
+  | "Files" => "Enter browse or show selected path"
   | "Form" => "Type a count   ←→ adjust   Enter submit"
   | "Editors" => "Tab to edit   Shift+←/→ select"
   | "Dialog" => "Enter open   Esc dismiss"
