@@ -51,7 +51,7 @@ structure Model where
   logarithmic : Bool := false
   window : Nat := 256
   cursor : Option Nat := none
-  query : String := ""
+  query : TextInput.State := {}
   editing : Bool := false
   logOffset : Nat := 0
   saveOffset : Nat := 0
@@ -70,7 +70,7 @@ private def clampOffsets (m : Model) : Model :=
   let visible := m.height - 6
   let saves := min m.saveOffset (m.step/50 - visible)
   let logs := if m.logOffset == 0 then 0 else
-    min m.logOffset ((m.entries.filter (·.matches m.query)).size - visible)
+    min m.logOffset ((m.entries.filter (·.matches m.query.value)).size - visible)
   { m with logOffset := logs, saveOffset := saves }
 
 /-- Keep the inspected step centered when possible, including during live updates. -/
@@ -81,6 +81,7 @@ def Model.visible (m : Model) : Array Sample :=
 
 inductive Msg where
   | tick
+  | search (query : TextInput.State)
   | input (event : Event)
 
 private def advance (m : Model) : Model := Id.run do
@@ -88,7 +89,7 @@ private def advance (m : Model) : Model := Id.run do
   let s := sample (m.step+1)
   let history := (m.history.extract (m.history.size+1-capacity)).push s
   let cursor := m.cursor.map (max history[0]!.step)
-  let added := (s.step % 5 == 0 || s.norm > 1) && (entry s).matches m.query
+  let added := (s.step % 5 == 0 || s.norm > 1) && (entry s).matches m.query.value
   let logOffset := if m.logOffset > 0 && added then m.logOffset+1 else m.logOffset
   let saveOffset := if m.saveOffset > 0 && s.step % 50 == 0 then m.saveOffset+1 else m.saveOffset
   return clampOffsets { m with history, cursor, logOffset, saveOffset }
@@ -103,14 +104,10 @@ private def scroll (m : Model) (up : Bool) : Model :=
 private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
   if let .resize size := event then return (clampOffsets { m with height := size.height }, .none)
   if m.editing then
-    let query := match event with
-      | .key (.char c) => m.query.push c
-      | .paste s => m.query ++ s.replace "\n" " "
-      | .key .backspace => (m.query.dropEnd 1).toString
-      | .key .escape => ""
-      | _ => m.query
-    let editing := event != .key .enter && event != .key .escape
-    return ({ m with query, editing, logOffset := 0 }, .none)
+    match event with
+    | .key .escape => return ({ m with query := {}, editing := false }, .none)
+    | .key .enter => return ({ m with editing := false }, .none)
+    | _ => return (m, .none)
   if event == .key (.char 'q') then return (m, .quit)
   if m.help then return ({ m with help := !(event matches .key _) }, .none)
   let next := match event with
@@ -118,9 +115,9 @@ private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
     | .key (.char 'p') => { m with paused := !m.paused }
     | .key .tab => { m with page := (m.page+1)%labels.size }
     | .key .backTab => { m with page := (m.page+labels.size-1)%labels.size }
-    | .key (.char '/') => { m with page := 4, editing := true, query := "", logOffset := 0 }
+    | .key (.char '/') => { m with page := 4, editing := true, query := {}, logOffset := 0 }
     | .key (.char 'f') | .key .escape =>
-      { m with cursor := none, logOffset := 0, saveOffset := 0, query := if event == .key .escape then "" else m.query }
+      { m with cursor := none, logOffset := 0, saveOffset := 0, query := if event == .key .escape then {} else m.query }
     | .key .up | .wheel true => scroll m true
     | .key .down | .wheel false => scroll m false
     | .key .left => { m with page := 1, cursor := some (max m.history[0]!.step (m.cursor.getD m.step - 1)) }
@@ -137,6 +134,7 @@ private def input (m : Model) (event : Event) : Model × Cmd Msg := Id.run do
 
 def update (m : Model) : Msg → Model × Cmd Msg
   | .tick => (advance m, .none)
+  | .search query => ({ m with query, logOffset := 0 }, .none)
   | .input e => input m e
 
 end Demo

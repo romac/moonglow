@@ -202,6 +202,26 @@ private def testNavigation : IO Unit := do
   check "empty result" (p.update ⟨"x",{}⟩ size (.key .enter) == .consume)
   check "query reset selection" (p.update ⟨"",⟨1,0⟩⟩ size (.paste "p") == .emit ⟨"p",{}⟩)
 
+private def testEditors : IO Unit := do
+  let field := textInput id
+  let size : Size := ⟨5,1⟩
+  let s := TextInput.State.ofString "a界b"
+  check "wide caret" (field.cursor s size == some (4,0))
+  check "click placement" (field.update s size (.click 3 0) == .emit { s with caret := 2 })
+  let selected := { s with caret := 1, anchor := some 3 }
+  check "shift selection" (field.update { s with caret := 2, anchor := some 3 } size
+    (.key .shiftLeft) == .emit selected)
+  check "replace selected text" (field.update selected size (.paste "x\r\ny") == .emit (.ofString "ax y"))
+  check "forward delete" (field.update { s with caret := 1 } size (.key .delete) ==
+    .emit { value := "ab", caret := 1 })
+  let f := ((field.widget `input s).render ⟨3,1⟩)
+  check "caret scroll" (f.cursor == some (2,0) && Test.lines f == #[" b "])
+  let area := textArea id
+  let line := TextInput.State.ofString "abc\nxy"
+  check "previous line" (area.update line size (.key .up) == .emit { line with caret := 2 })
+  check "line break" (area.update line size (.key .enter) == .emit (.ofString "abc\nxy\n"))
+  check "vertical scroll" (Test.lines ((area.widget `input line).render size) == #["xy   "])
+
 private def testGallery : IO Unit := do
   let app := Gallery.app
   let first := (app.start ⟨80,24⟩).1
@@ -294,9 +314,10 @@ private def testDashboard : IO Unit := do
   let follow := press m (.char 'f')
   check "follow newest" (follow.visible.back!.step == m.step)
   let search := press m (.char '/')
-  let typed := (Demo.update search (.input (.paste "WARN"))).1
+  let session := ({ Demo.app with init := (search, .none) } : App Demo.Model Demo.Msg).start ⟨80,24⟩
+  let typed := (Demo.app.dispatch session.1 (.paste "WARN")).1.model
   let found := press typed .enter
-  check "search" (found.page == 4 && !found.editing && (found.entries.filter (·.matches found.query)).size > 0)
+  check "search" (found.page == 4 && !found.editing && (found.entries.filter (·.matches found.query.value)).size > 0)
   let saves := press { m with height := 16 } (.char '4')
   let older := press saves .down
   check "checkpoint scroll direction" (older.saveOffset == 1 && (press older .up).saveOffset == 0)
@@ -326,6 +347,7 @@ def main (args : List String) : IO Unit := do
   testPanes
   testNavigation
   testGallery
+  testEditors
   testControls
   testCharts
   testSubscriptions

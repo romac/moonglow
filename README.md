@@ -80,6 +80,8 @@ Use `listView items onChange onActivate` with an array of row labels and a `List
 - `scrollView name offset change child` scrolls a widget in both directions using arrows, paging keys and the wheel. The child’s preferred size determines the offscreen buffer. Use `viewport` for large lists of rows. A separate `scrollbar axis total visible offset` displays progress.
 - `splitPane name axis position change first second` places a draggable divider after the first pane. Tab to the divider and use the arrow keys to resize it from the keyboard.
 
+Use `textInput change` and `textArea change` with `TextInput.State`. Initialize non-empty fields with `TextInput.State.ofString`. Shift-Left and Shift-Right extend the selection. Typing or pasting replaces it. The single-line editor passes Enter to the app and the multiline editor inserts a newline. Editing positions count Unicode scalars, so complex graphemes may take multiple steps to edit.
+
 ## Live data and charts
 
 `App.subscriptions` maps a model to a `Tui.Sub Msg`. Use `.every "clock" 1000 .tick` for a timer, `.stream "metrics" read` for a background reader of type `IO (Option Msg)`, and `.batch [...]` to combine subscriptions. Use a unique, stable key for each source. Removing a key cancels its pending read cooperatively. Returning `none` ends a stream until its key is removed and reintroduced.

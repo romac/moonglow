@@ -105,9 +105,11 @@ private def saves (m : Model) : View :=
 
 private def logs (m : Model) : View :=
   let mode := if m.logOffset == 0 then "following" else "history"
-  let search := if m.editing then s!" /{m.query}▏" else
-    if m.query.isEmpty then " / search   ↑↓ scroll   f follow" else s!" Filter: {m.query}   Esc clear"
-  vbox [((logView m.entries m.logOffset m.query).panel s!"Events · {mode}").fill, text search]
+  let search := if m.editing then
+      hbox [text " /", ((textInput Msg.search).widget `filter m.query).fill]
+    else if m.query.value.isEmpty then text " / search   ↑↓ scroll   f follow"
+    else text s!" Filter: {m.query.value}   Esc clear"
+  vbox [((logView m.entries m.logOffset m.query.value).panel s!"Events · {mode}").fill, search.fixed 1]
 
 private def config : View :=
   (table [(" Parameter", .fixed 20), ("Value", .fill 1)] (#[

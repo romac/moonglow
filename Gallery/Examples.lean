@@ -12,6 +12,8 @@ structure Model where
   source : Scroll := {}
   divider : Nat := 14
   tick : Nat := 0
+  editor : TextInput.State := {}
+  notes : TextInput.State := {}
   dialog : Bool := false
   note : String := ""
 
@@ -24,6 +26,8 @@ inductive Msg where
   | source (s : Scroll)
   | resize (n : Nat)
   | note (s : String)
+  | editor (s : TextInput.State)
+  | notes (s : TextInput.State)
   | dialog (visible : Bool)
   | tick | quit
 
@@ -124,7 +128,11 @@ def examples : Array Example := #[
     let xs := #[1.0, 2, 2, 3, 3, 3, 4, 5]
     vbox [sparkline xs, (histogram xs 5).fill]),
   showcase "Heatmap" (fun _ =>
-    heatmap #[#[1,2,3,5], #[3,4,6,7], #[1,3,7,9]])
+    heatmap #[#[1,2,3,5], #[3,4,6,7], #[1,3,7,9]]),
+  showcase "Editors" (fun m =>
+    vbox [
+      ((textInput Msg.editor).widget `title m.editor).panel "Title",
+      (((textArea Msg.notes).widget `notes m.notes).panel "Notes").fill])
 ]
 
 end Gallery

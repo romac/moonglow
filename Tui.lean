@@ -4,3 +4,4 @@ import Tui.ListView
 import Tui.Overlay
 import Tui.Panes
 import Tui.Navigation
+import Tui.Editor

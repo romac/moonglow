@@ -12,6 +12,8 @@ def update (m : Model) : Msg → Model × Cmd Msg
   | .source source => ({ m with source }, .none)
   | .resize divider => ({ m with divider }, .none)
   | .note note => ({ m with note }, .none)
+  | .editor editor => ({ m with editor }, .none)
+  | .notes notes => ({ m with notes }, .none)
   | .dialog dialog => ({ m with dialog }, .none)
   | .tick => ({ m with tick := m.tick+1 }, .none)
   | .quit => (m, .quit)
@@ -23,6 +25,7 @@ private def hint (name : String) : String :=
   | "Palette" => "Type to filter   Enter choose"
   | "Split pane" => "←→ resize or drag divider"
   | "Scrolling" => "Arrow keys or wheel to scroll"
+  | "Editors" => "Tab to edit   Shift+←/→ select"
   | "Dialog" => "Enter open   Esc dismiss"
   | _ => "Tab to scroll source"
 

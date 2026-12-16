@@ -7,6 +7,7 @@ inductive Key where
   | enter | tab | backTab | escape | backspace
   | up | down | left | right
   | home | end | pageUp | pageDown
+  | shiftLeft | shiftRight | delete
   deriving BEq, Repr
 
 inductive Event where
