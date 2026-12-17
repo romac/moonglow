@@ -163,6 +163,18 @@ private def stack (axis : Axis) (children : List (Widget Msg)) : Widget Msg :=
 def hbox (children : List (Widget Msg)) : Widget Msg := stack .horizontal children
 def vbox (children : List (Widget Msg)) : Widget Msg := stack .vertical children
 
+/-- A pure builder for the children of a single stack. -/
+abbrev Children (Msg : Type) := StateM (Array (Widget Msg))
+
+/-- Append a child in layout and focus order. -/
+def emit (child : Widget Msg) : Children Msg Unit := modify (·.push child)
+
+/-- Build an `hbox` with a `do` block that emits children from left to right. -/
+def hstack (body : Children Msg Unit) : Widget Msg := hbox (body.run #[]).2.toList
+
+/-- Build a `vbox` with a `do` block that emits children from top to bottom. -/
+def vstack (body : Children Msg Unit) : Widget Msg := vbox (body.run #[]).2.toList
+
 namespace Widget
 
 /-- A theme is scoped to the subtree. Explicit child styles take precedence. -/

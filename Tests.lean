@@ -20,6 +20,23 @@ private def testLayout : IO Unit := do
     let parts := layout { r with width := n } .horizontal [.fill 3, .fixed 7, .fill 2]
     check "conservation" (parts.foldl (· + ·.width) 0 == n)
 
+private def testStacks : IO Unit := do
+  let build : Bool → Widget Nat := fun visible => vstack do
+    if visible then
+      emit <| (text "Choose").fixed 2
+      emit <| hstack do
+        for i in [1, 2] do
+          emit (button (toString i) i).fill
+  let empty := build false
+  check "empty stack" (empty.preferred == ⟨0, 0⟩ && (empty.render ⟨12, 3⟩).targets.isEmpty)
+  let expected : Widget Nat := vbox [
+    (text "Choose").fixed 2, hbox [(button "1" 1).fill, (button "2" 2).fill]]
+  let actual := build true
+  check "stack preferred size" (actual.preferred == expected.preferred)
+  let frame := actual.render ⟨12, 3⟩
+  check "nested stack layout" (frame.buffer == (expected.render ⟨12, 3⟩).buffer)
+  check "stack focus order" (frame.targets.map (·.handle (.key .enter)) == #[.emit 1, .emit 2])
+
 private def testRendering : IO Unit := do
   let w : Widget Unit := (text "ab\ncd").bold.padding 1 |>.border |>.center
   let frame := w.render ⟨8, 6⟩
@@ -578,6 +595,7 @@ def main (args : List String) : IO Unit := do
     let app := { exampleApp with init := (0, .perform (do IO.sleep 30; return 7)) }
     return ← app.run
   testLayout
+  testStacks
   testRendering
   testInput
   testComponents

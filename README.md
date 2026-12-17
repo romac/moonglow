@@ -117,6 +117,17 @@ From a checkout of the Moonglow repository, run `lake exe gallery` to try the wi
 
 Use `vbox` to stack widgets and `hbox` to place them side by side. For a sidebar that stays 24 columns wide as the terminal grows, use `hbox [sidebar.fixed 24, content.fill]`. Use `.fill` on multiple children to share the remaining space. Text clips by default, so give wrapped text enough vertical space.
 
+When the children depend on your data, use `vstack do` or `hstack do` with Lean's `if` and `for`. Each `emit` adds one widget to the current stack. The stack lays out children in emission order and uses the same sizing rules as `vbox` or `hbox`.
+
+```lean
+def results (items : List String) : Widget Msg := vstack do
+  if items.isEmpty then emit (text "No results")
+  for item in items do
+    emit <| hstack do
+      emit <| (text "•").fixed 2
+      emit (text item).fill
+```
+
 For controls like a text field, keep the editing state in your model. For example, give the model a `query : TextInput.State` field, initialize it with `{}`, and add a `filter` message carrying the new state. Render the field with ``(textInput Msg.filter).widget `filter model.query``. In `update`, store the new state and use its `.value` to filter your results.
 
 Give each control a unique, stable name so focus follows it when the layout changes. Use `.disabled` to skip a control during focus traversal and ignore clicks.

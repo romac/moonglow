@@ -64,18 +64,18 @@ private def lossLines (samples : Array Sample) (compareRuns : Bool) : List Serie
   [⟨"Train", samples.map (·.loss), .cyan⟩, ⟨"Val", samples.map (·.validation), .yellow⟩] ++
     if compareRuns then [⟨"Run 041", samples.map (·.baseline), .magenta⟩] else []
 
-private def overview (m : Model) : View := responsive fun size => Id.run do
+private def overview (m : Model) : View := responsive fun size => vstack do
   let samples := m.history.extract (m.history.size - 180)
   let chart : View := lineChart (lossLines samples false)
     { first := samples[0]!.step, xLabel := "step", places := 3 }
-  let mut rows := #[(progress m).fixed 2, (chart.panel "Loss").fill]
+  emit <| (progress m).fixed 2
+  emit <| (chart.panel "Loss").fill
   if size.height >= 13 then
-    if size.width >= 51 then rows := rows.push ((cards m).fixed 4)
-    else rows := rows.push (((sparkline (samples.map (·.norm))).panel "Gradient norm").fixed 3)
-  if size.height >= 18 then rows := rows.push (((devices m).panel "Devices").fixed 5)
+    if size.width >= 51 then emit <| (cards m).fixed 4
+    else emit <| ((sparkline (samples.map (·.norm))).panel "Gradient norm").fixed 3
+  if size.height >= 18 then emit <| ((devices m).panel "Devices").fixed 5
   if size.height >= 21 then
-    rows := rows.push (((logView m.entries).panel "Events").fixed (min 6 (size.height-18)))
-  return vbox rows.toList
+    emit <| ((logView m.entries).panel "Events").fixed (min 6 (size.height-18))
 
 private def metrics (m : Model) : View :=
   let samples := m.visible
