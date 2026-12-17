@@ -113,7 +113,7 @@ From a checkout of the Moonglow repository, run `lake exe gallery` to try the wi
 | A dashboard | Line chart, Heatmap, Bar chart | [Charts](Moonglow/Chart.lean), [Chart and log navigation](Moonglow/Explore.lean) |
 | A drawing or image viewer | Canvas, Shapes, Image | [Canvas](Moonglow/Canvas.lean), [Images](Moonglow/Image.lean) |
 
-[Gallery/Examples.lean](Gallery/Examples.lean) contains the views. Pair it with [Gallery.lean](Gallery.lean) to see how the app handles each message.
+[Gallery/Examples.lean](examples/Gallery/Examples.lean) contains the views. Pair it with [Gallery.lean](examples/Gallery.lean) to see how the app handles each message.
 
 ### Arrange widgets and manage focus
 
@@ -146,7 +146,7 @@ For recurring updates, add a `subscriptions` field to your app. For example, add
 
 Return `.none` to stop the timer. For a stream of results, use `.stream "metrics" read` with a reader of type `IO (Option Msg)`. Keep each source's name stable across redraws. Returning `none` from the reader ends the stream.
 
-To explore a larger app, run `lake exe dashboard` from the repository. It simulates a training run locally, so you can try it without a GPU or network connection. Press `2`, then `+` and ← to inspect a sample. Press `f` to follow new samples, `?` for shortcuts, or `q` to quit. See [the dashboard views](Demo.lean) and [the model and input handlers](Demo/Training.lean).
+To explore a larger app, run `lake exe dashboard` from the repository. It simulates a training run locally, so you can try it without a GPU or network connection. Press `2`, then `+` and ← to inspect a sample. Press `f` to follow new samples, `?` for shortcuts, or `q` to quit. See [the dashboard views](examples/Demo.lean) and [the model and input handlers](examples/Demo/Training.lean).
 
 ## Test your app without a terminal
 
@@ -159,7 +159,7 @@ You can send input to the app and inspect the resulting model without running an
   return next.model == 1
 ```
 
-Use `app.send` to test a message directly. To check the rendered text, add `import Moonglow.Test` with your imports and call `Moonglow.Test.lines next.frame`. Each string represents one terminal row, including spaces. See [Tests.lean](Tests.lean) for more examples.
+Use `app.send` to test a message directly. To check the rendered text, add `import Moonglow.Test` with your imports and call `Moonglow.Test.lines next.frame`. Each string represents one terminal row, including spaces. See [Tests.lean](tests/Tests.lean) for more examples.
 
 ## License
 

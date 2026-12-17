@@ -21,23 +21,30 @@ lean_lib Moonglow where
 
 @[default_target]
 lean_exe counter where
+  srcDir := "examples"
   root := `Counter
 
 @[test_driver]
 lean_exe tests where
+  srcDir := "tests"
   root := `Tests
 
-lean_lib Demo
+lean_lib Demo where
+  srcDir := "examples"
 
 @[default_target]
 lean_exe dashboard where
+  srcDir := "examples"
   root := `Dashboard
 
-lean_lib Gallery
+lean_lib Gallery where
+  srcDir := "examples"
 
 @[default_target]
 lean_exe gallery where
+  srcDir := "examples"
   root := `GalleryMain
 
 lean_exe bench where
+  srcDir := "bench"
   root := `Bench
