@@ -3,6 +3,10 @@ open System Lake DSL
 
 package moonglow where
   version := v!"0.1.0"
+  description := "A compositional terminal UI library for Lean"
+  keywords := #["tui", "terminal", "ui", "widgets", "cli"]
+  license := "Apache-2.0"
+  licenseFiles := #["LICENSE", "UNICODE-LICENSE.txt"]
 
 input_file terminalSource where
   path := "native/terminal.c"
