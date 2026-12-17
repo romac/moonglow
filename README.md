@@ -1,3 +1,5 @@
+<img src="docs/moonglow.png" width="128" height="128" alt="Moonglow logo">
+
 # Moonglow
 
 Build interactive terminal apps in Lean. Compose buttons, editors, tables, and charts into a view of your data. Moonglow handles keyboard and mouse input, tracks focus, and redraws only the cells that change.
